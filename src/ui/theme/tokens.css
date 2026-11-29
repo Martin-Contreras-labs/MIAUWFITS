@@ -1,0 +1,52 @@
+/* Tokens de color de MIAUWFITS. Fuente: docs/ARCHITECTURE.md § Temas. */
+
+:root,
+[data-theme='rosa'] {
+  color-scheme: light;
+  --color-primary: #e8a0bf;
+  --color-on-primary: #4a1f33;
+  --color-primary-soft: #fadadd;
+  --color-on-primary-soft: #4a1f33;
+  --color-secondary: #f4c2c2;
+  --color-accent: #c8a2c8;
+  --color-bg: #fff5f7;
+  --color-surface: #ffffff;
+  --color-surface-alt: #fce4ec;
+  --color-text: #3d2b33;
+  --color-text-muted: #8a6b78;
+  --color-border: #e5b3c3;
+  --color-border-soft: #f3d3dd;
+  --color-danger: #b0475f;
+  --shadow-float: 0 4px 12px rgb(74 31 51 / 0.18);
+}
+
+[data-theme='gris'] {
+  color-scheme: dark;
+  --color-primary: #e0e0e0;
+  --color-on-primary: #121212;
+  --color-primary-soft: #3a3a3a;
+  --color-on-primary-soft: #f5f5f5;
+  --color-secondary: #bdbdbd;
+  --color-accent: #ffffff;
+  --color-bg: #121212;
+  --color-surface: #1e1e1e;
+  --color-surface-alt: #2c2c2c;
+  --color-text: #f5f5f5;
+  --color-text-muted: #a8a8a8;
+  --color-border: #5c5c5c;
+  --color-border-soft: #333333;
+  --color-danger: #cf6679;
+  --shadow-float: 0 4px 12px rgb(0 0 0 / 0.5);
+}
+
+:root {
+  --font-display: 'Quicksand', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --tap: 44px;
+  --tabbar-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}

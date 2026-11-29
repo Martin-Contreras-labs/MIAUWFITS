@@ -27,9 +27,17 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
 - No repetir outfits en 5 días (configurable 4–5).
 - Pedir `navigator.storage.persist()` al iniciar.
 
+## Estado y notas de implementación
+
+- Fase 1 lista (rama `main`): PWA instalable, temas, barra de 5 pestañas, bienvenida, ajustes.
+- Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
+- Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
+- El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.
+- URL de producción: `miauwfits.pages.dev` (Cloudflare Pages, build `npm run build`, salida `dist`).
+
 ## Flujo de trabajo
 
-- Una fase del roadmap por rama (`fase-1-base`, `fase-2-armario`, ...).
+- Por ahora se trabaja directo en `main` (decisión de Martin).
 - Cada fase con tests: `npm test` y `npx playwright test` deben pasar antes de dar la fase por lista.
 - Mockups de referencia: https://claude.ai/artifact/386B5hbs99CMzDs481RMEY
 - Íconos y logo ya están en `public/icons/`.

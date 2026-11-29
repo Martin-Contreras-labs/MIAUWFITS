@@ -1,0 +1,750 @@
+/* ---------- Grupos de chips ---------- */
+
+.chip-group {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.chip-group__legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.chip-group__hint {
+  font-weight: 400;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.chip-group__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip-group__list--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -20px;
+  padding: 0 20px;
+}
+
+.chip-group__list--scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-toggle {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.chip-toggle[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+/* ---------- Formularios ---------- */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.text-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.text-field input {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-weight: 400;
+  font-size: 16px; /* 16 px evita que iPhone haga zoom al escribir */
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.range-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.range-field__value {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.range-field input[type='range'] {
+  width: 100%;
+  accent-color: var(--color-primary);
+  min-height: 32px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.switch-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-primary);
+}
+
+.color-pickers {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.color-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.color-picker input[type='color'] {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: none;
+  overflow: hidden;
+}
+
+.color-picker input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-picker input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+/* ---------- Pantallas sin barra de pestañas ---------- */
+
+.sub-page {
+  min-height: 100%;
+  padding-top: var(--safe-top);
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+
+.sub-page__header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 0 8px;
+}
+
+.sub-page__title {
+  flex: 1;
+  font-size: 20px;
+}
+
+.sub-page__body {
+  padding: 8px 20px 0;
+}
+
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 24px -20px 0;
+  padding: 12px 20px calc(12px + var(--safe-bottom));
+  background: linear-gradient(to bottom, transparent, var(--color-bg) 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.progress-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 20px 0;
+}
+
+.progress-steps span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border-soft);
+}
+
+.progress-steps span.done {
+  background: var(--color-primary);
+}
+
+/* ---------- Imagen de prenda ---------- */
+
+.checker {
+  background-color: var(--color-surface);
+  background-image: linear-gradient(45deg, var(--color-surface-alt) 25%, transparent 25%, transparent 75%, var(--color-surface-alt) 75%),
+    linear-gradient(45deg, var(--color-surface-alt) 25%, transparent 25%, transparent 75%, var(--color-surface-alt) 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+.garment-preview {
+  position: relative;
+  height: 320px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.garment-preview img {
+  max-width: 88%;
+  max-height: 88%;
+  object-fit: contain;
+}
+
+.garment-preview__badge {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid var(--color-primary-soft);
+  border-top-color: var(--color-primary);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.notice {
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 14px;
+  background: var(--color-surface-alt);
+}
+
+.notice--error {
+  border: 1px solid var(--color-danger);
+  background: var(--color-surface);
+}
+
+/* ---------- Armario ---------- */
+
+.search-field {
+  margin-top: 14px;
+  min-height: 46px;
+  border-radius: 23px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--color-text-muted);
+}
+
+.search-field input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 16px;
+  color: var(--color-text);
+  min-height: 44px;
+}
+
+.closet-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.closet-toolbar .chip-toggle {
+  min-height: 36px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.active-filter {
+  min-height: 32px;
+  border: none;
+  border-radius: 12px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+}
+
+.garment-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.garment-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.garment-card__img {
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--color-surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.garment-card__img img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+}
+
+.garment-card__name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.garment-card__meta {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: -4px;
+}
+
+.fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 20px);
+  z-index: 11;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-float);
+}
+
+/* ---------- Hoja inferior (filtros) ---------- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(0 0 0 / 0.35);
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  max-height: 85%;
+  overflow-y: auto;
+  background: var(--color-bg);
+  border-radius: 24px 24px 0 0;
+  padding: 10px 20px calc(16px + var(--safe-bottom));
+}
+
+.sheet__handle {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-border);
+  margin: 0 auto 12px;
+}
+
+.sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sheet__actions {
+  position: sticky;
+  bottom: calc(-16px - var(--safe-bottom));
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  padding: 14px 0 4px;
+  background: var(--color-bg);
+}
+
+/* ---------- Detalle ---------- */
+
+.detail-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  font-size: 14px;
+}
+
+.detail-list dt {
+  color: var(--color-text-muted);
+}
+
+.detail-list dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/* ---------- Collage ---------- */
+
+.collage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 58vh;
+  margin: 0 auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.collage--editable {
+  /* Deja espacio para la barra de herramientas y la bandeja de prendas en pantallas bajas. */
+  max-height: max(240px, calc(100dvh - 340px));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.collage--thumb {
+  max-height: none;
+  border: none;
+  border-radius: 12px;
+  background: var(--color-surface-alt);
+  pointer-events: none;
+}
+
+.collage__item {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 1.5px dashed transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: grab;
+}
+
+.collage__item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.collage__item--selected {
+  border-color: var(--color-danger);
+}
+
+.collage__item:focus-visible {
+  outline: 3px solid var(--color-accent);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.editor__name {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+  padding: 0 4px;
+}
+
+.editor__toolbar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.editor__toolbar .chip-toggle {
+  min-width: 44px;
+  padding: 0 10px;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.editor__occasion summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tray {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border-soft);
+  border-radius: 24px 24px 0 0;
+  padding: 12px 0 calc(14px + var(--safe-bottom));
+}
+
+.tray__tabs {
+  display: flex;
+  gap: 18px;
+  padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tray__tab {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  padding: 0 0 4px;
+  border-bottom: 2px solid transparent;
+}
+
+.tray__tab[aria-selected='true'] {
+  color: var(--color-text);
+  font-weight: 600;
+  border-bottom-color: var(--color-primary);
+}
+
+.tray__list {
+  display: flex;
+  gap: 10px;
+  padding: 10px 20px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tray__item {
+  position: relative;
+  flex: 0 0 76px;
+  height: 76px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: var(--color-surface-alt);
+  padding: 6px;
+}
+
+.tray__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tray__item--used {
+  border-color: var(--color-primary);
+}
+
+.tray__check {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Lista de outfits ---------- */
+
+.outfit-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.outfit-card {
+  position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  padding: 8px;
+}
+
+.outfit-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.outfit-card__name {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 4px 4px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.outfit-card__fav {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: var(--color-surface);
+  color: var(--color-danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.piece-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.piece-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  text-decoration: none;
+  color: inherit;
+  font-size: 14px;
+}
+
+.piece-row__img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--color-surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.piece-row__img img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+}

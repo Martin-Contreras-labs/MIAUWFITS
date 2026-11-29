@@ -1,7 +1,7 @@
 {
   "name": "miauwfits",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Armario digital PWA para crear outfits",
   "scripts": {
@@ -15,6 +15,8 @@
   "dependencies": {
     "@fontsource/inter": "^5.2.0",
     "@fontsource/quicksand": "^5.2.0",
+    "@imgly/background-removal": "^1.5.0",
+    "dexie": "^4.0.11",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^7.6.0"

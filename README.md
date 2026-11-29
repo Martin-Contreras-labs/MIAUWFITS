@@ -7,7 +7,7 @@ Armario digital de uso personal: guarda tus prendas con foto, arma outfits tipo 
 - **iPhone (iOS 16.4 o superior):** Safari → Compartir → "Agregar a inicio".
 - **Android (Chrome):** menú ⋮ → "Instalar app".
 
-URL: https://miauwfits.pages.dev (Cloudflare Pages, ver abajo).
+URL: https://miauwfits-gaby.pages.dev (Cloudflare Pages, ver abajo).
 
 ## Desarrollo
 
@@ -15,7 +15,7 @@ Requisitos: Node 20 o superior.
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173 (también visible en tu red local)
+npm run dev          # http://localhost:1573 (también visible en tu red local)
 npm test             # pruebas unitarias (Vitest)
 npx playwright install chromium webkit   # solo la primera vez
 npm run test:e2e     # pruebas de pantallas en Android (Pixel 7) e iPhone 14
@@ -28,7 +28,7 @@ Para probar en tu teléfono durante el desarrollo, abre la URL de red que muestr
 
 1. En https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
 2. Elige el repositorio `Martin-Contreras-labs/MIAUWFITS`, rama `main`.
-3. Nombre del proyecto: `miauwfits` (eso da la URL `miauwfits.pages.dev`).
+3. Nombre del proyecto: `miauwfits-gaby` (eso da la URL `miauwfits-gaby.pages.dev`).
 4. Framework preset: **Vite** · Build command: `npm run build` · Output directory: `dist`.
 5. En **Environment variables** agrega `NODE_VERSION` = `22`.
 6. **Save and Deploy**. Cada push a `main` vuelve a publicar la app sola.
@@ -45,4 +45,5 @@ Para probar en tu teléfono durante el desarrollo, abre la URL de red que muestr
 
 - [x] Fase 0: arquitectura, logo y mockups
 - [x] Fase 1: base PWA instalable, temas Rosado / Gris, 5 pestañas, bienvenida con instrucciones de instalación
-- [ ] Fase 2: armario (fotos, recorte automático, etiquetas, filtros)
+- [x] Fase 2: armario (fotos, recorte automático, recorte propio, colores, etiquetas, búsqueda y filtros)
+- [ ] Fase 3: outfits (collage, favoritos, "Lo usé hoy")

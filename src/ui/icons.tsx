@@ -89,3 +89,9 @@ export const DotsIcon = (p: IconProps) => (
     <circle cx="12" cy="19" r="1.2" fill="currentColor" />
   </Icon>
 );
+
+export const HeartIcon = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (
+  <Icon {...p} fill={filled ? 'currentColor' : 'none'}>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </Icon>
+);

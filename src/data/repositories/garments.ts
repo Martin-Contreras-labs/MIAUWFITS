@@ -1,0 +1,68 @@
+import type { Garment, GarmentDraft } from '../../domain/models/garment';
+import { normalizeDraft } from '../../domain/models/garment';
+import { db, type StoredImage } from '../db';
+import type { PreparedImages } from '../imaging/garmentImages';
+
+export async function listGarments(): Promise<Garment[]> {
+  const all = await db.garments.toArray();
+  return all.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function countGarments(): Promise<number> {
+  return db.garments.where('archived').equals(0).count();
+}
+
+export async function getGarment(id: number): Promise<Garment | undefined> {
+  return db.garments.get(id);
+}
+
+export async function getImage(id: number): Promise<StoredImage | undefined> {
+  return db.images.get(id);
+}
+
+async function storeImages(images: PreparedImages, now: number) {
+  const imageId = await db.images.add({ ...images.display, kind: images.kind, createdAt: now } as StoredImage);
+  const thumbId = await db.images.add({ ...images.thumb, kind: 'THUMB', createdAt: now } as StoredImage);
+  const originalId = images.original
+    ? await db.images.add({ ...images.original, kind: 'ORIGINAL', createdAt: now } as StoredImage)
+    : undefined;
+  return { imageId: imageId as number, thumbId: thumbId as number, originalId: originalId as number | undefined };
+}
+
+export async function createGarment(draft: GarmentDraft, images: PreparedImages): Promise<number> {
+  const now = Date.now();
+  return db.transaction('rw', db.garments, db.images, async () => {
+    const ids = await storeImages(images, now);
+    const id = await db.garments.add({
+      ...normalizeDraft(draft),
+      ...ids,
+      createdAt: now,
+      updatedAt: now,
+      archived: 0,
+    } as Garment);
+    return id as number;
+  });
+}
+
+/** Actualiza los datos y, si se entregan, reemplaza las imágenes (borrando las anteriores). */
+export async function updateGarment(id: number, draft: GarmentDraft, images?: PreparedImages): Promise<void> {
+  const now = Date.now();
+  await db.transaction('rw', db.garments, db.images, async () => {
+    const current = await db.garments.get(id);
+    if (!current) throw new Error('La prenda no existe');
+    let imageChanges = {};
+    if (images) {
+      imageChanges = await storeImages(images, now);
+      const old = [current.imageId, current.thumbId, current.originalId].filter((x): x is number => x !== undefined);
+      // Si la nueva imagen no trae original, se conserva el anterior.
+      const keepOriginal = !images.original && current.originalId !== undefined;
+      await db.images.bulkDelete(keepOriginal ? old.filter((x) => x !== current.originalId) : old);
+      if (keepOriginal) imageChanges = { ...imageChanges, originalId: current.originalId };
+    }
+    await db.garments.update(id, { ...normalizeDraft(draft), ...imageChanges, updatedAt: now });
+  });
+}
+
+export async function archiveGarment(id: number): Promise<void> {
+  await db.garments.update(id, { archived: 1, updatedAt: Date.now() });
+}

@@ -4,6 +4,9 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: {
+    port: 1573,
+  },
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0'),
   },
@@ -36,9 +39,15 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        // El recortador de fondo trae archivos grandes; se permiten hasta 6 MB en la caché offline.
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),
   ],
+  optimizeDeps: {
+    // La librería de recorte carga WebAssembly por su cuenta; Vite no debe pre-empaquetarla.
+    exclude: ['@imgly/background-removal'],
+  },
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.test.ts'],

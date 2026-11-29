@@ -30,10 +30,15 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
 ## Estado y notas de implementación
 
 - Fase 1 lista (rama `main`): PWA instalable, temas, barra de 5 pestañas, bienvenida, ajustes.
+- Fase 2 lista: armario con Dexie, recorte automático (@imgly/background-removal, cargado bajo demanda), recorte propio, colores detectados, búsqueda, filtros, detalle, edición y archivado.
+  - `useLiveQuery` propio en `src/data/useLiveQuery.ts` (sobre `liveQuery` de Dexie), sin dexie-react-hooks.
+  - El recorte corre en el hilo principal con import dinámico; la primera vez descarga el modelo desde el CDN de IMG.LY (requiere internet una vez). Si falla, se ofrece subir un recorte propio o usar la foto tal cual.
+  - En vez de lista virtualizada se usa `content-visibility: auto` en las tarjetas; probado fluido con 50 prendas. Si llega a cientos y se pone lento, cambiar a virtualización.
+  - Familias de color: lila, celeste, rosado claro → pastel; beige y crema → neutro (ver `src/domain/colors.ts`).
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
 - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.
-- URL de producción: `miauwfits.pages.dev` (Cloudflare Pages, build `npm run build`, salida `dist`).
+- URL de producción: `miauwfits-gaby.pages.dev` (Cloudflare Pages, build `npm run build`, salida `dist`).
 
 ## Flujo de trabajo
 

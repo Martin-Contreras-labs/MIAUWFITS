@@ -7,6 +7,7 @@ import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import './ui/theme/tokens.css';
 import './ui/global.css';
+import './ui/components.css';
 import { App } from './App';
 import { initInstallCapture, isStandalone, requestPersistentStorage } from './pwa/install';
 import { applyTheme, getTheme } from './ui/theme/theme';

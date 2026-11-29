@@ -1,0 +1,35 @@
+# CLAUDE.md — MIAUWFITS
+
+Armario digital personal para Gaby: sugiere outfits unisex según clima, ocasión, frecuencia de uso y colores.
+Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
+
+## Stack fijo (no cambiar sin preguntar)
+
+- PWA: TypeScript + React 19 + Vite + vite-plugin-pwa.
+- Base local: IndexedDB con Dexie.js. Nada de backend ni nube.
+- Estado: Zustand + `useLiveQuery`. Rutas: React Router.
+- Recorte de fondo: @imgly/background-removal en un Web Worker.
+- Collage: react-konva. Clima: Open-Meteo + Geolocation API.
+- Tests: Vitest (dominio) y Playwright (pantallas, perfil Pixel/Android).
+- Android: TWA con Bubblewrap en `android/`. iPhone: PWA desde Safari.
+
+## Reglas
+
+- Idioma de la interfaz: solo español (Chile). Código y nombres en inglés.
+- Capas: `src/domain` es TypeScript puro (no importa React, Dexie ni APIs del navegador).
+- Listas de etiquetas fijas en `src/domain/models/tags.ts`; no permitir etiquetas creadas por la usuaria.
+- Tema por defecto Rosado pastel; Gris oscuro opcional. Colores solo vía variables de `src/ui/theme/tokens.css`.
+- Las fotos de prendas nunca se tiñen con el tema.
+- Diseño mobile-first para iPhone: `env(safe-area-inset-*)`, botones ≥44 px, contraste WCAG AA.
+- Fuentes (Quicksand, Inter) empaquetadas localmente para funcionar offline.
+- Imágenes: WebP 1024 px + miniatura 256 px. Lista del armario virtualizada.
+- Sin internet: clima manual Calor (>24 °C) / Templado (15–24 °C) / Frío (<15 °C).
+- No repetir outfits en 5 días (configurable 4–5).
+- Pedir `navigator.storage.persist()` al iniciar.
+
+## Flujo de trabajo
+
+- Una fase del roadmap por rama (`fase-1-base`, `fase-2-armario`, ...).
+- Cada fase con tests: `npm test` y `npx playwright test` deben pasar antes de dar la fase por lista.
+- Mockups de referencia: https://claude.ai/artifact/386B5hbs99CMzDs481RMEY
+- Íconos y logo ya están en `public/icons/`.

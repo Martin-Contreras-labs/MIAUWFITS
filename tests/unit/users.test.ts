@@ -44,3 +44,25 @@ describe('cambio de contraseña', () => {
     expect(validatePasswordChange('12345', 'gatito', 'gatito')).toEqual({});
   });
 });
+
+describe('sin WebCrypto (http://192.168.x.x)', () => {
+  it('el respaldo en JavaScript da el mismo hash', async () => {
+    const { pbkdf2Async } = await import('@noble/hashes/pbkdf2');
+    const { sha256 } = await import('@noble/hashes/sha2');
+    const salt = Uint8Array.from(atob(GABY.salt), (c) => c.charCodeAt(0));
+    const bytes = await pbkdf2Async(sha256, new TextEncoder().encode('12345'), salt, { c: GABY.iterations, dkLen: 32 });
+    expect(btoa(String.fromCharCode(...bytes))).toBe(GABY.passwordHash);
+  });
+
+  it('hashPassword usa el respaldo cuando crypto.subtle no existe', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis.crypto, 'subtle');
+    Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true });
+    try {
+      expect(await verifyPassword('12345', MARTIN)).toBe(true);
+      expect(await verifyPassword('nop', MARTIN)).toBe(false);
+    } finally {
+      if (original) Object.defineProperty(globalThis.crypto, 'subtle', original);
+      else delete (globalThis.crypto as { subtle?: unknown }).subtle;
+    }
+  });
+});

@@ -47,6 +47,7 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - Sesión = id en `localStorage` (`miauwfits.session`). `RequireUser` protege todas las rutas salvo `/bienvenida` e `/ingresar`. Cerrar sesión en Ajustes.
   - Armarios separados (Dexie versión 3): `garments`, `images`, `outfits` y `wearLog` llevan `userId`; los repositorios filtran con `requireUserId()` de `src/data/session.ts`. Lo creado antes de los usuarios pasó a Gaby (id 2). Ajustes de sugerencias con prefijo `u<id>:` en `settings`; la ubicación y la caché del clima son del teléfono. El tema se recuerda por usuario (`miauwfits.theme.u<id>`).
   - Es un candado de uso personal, no seguridad real: todo vive en el teléfono.
+  - `crypto.subtle` no existe en http no seguro (p. ej. `http://192.168.x.x:1573` desde el celular): `hashPassword` usa `@noble/hashes` (mismo PBKDF2) como respaldo. El ingreso muestra un aviso si algo falla.
   - En los tests e2e la sesión se fija con `localStorage.setItem('miauwfits.session', '2')`.
 - Fase 6 lista: plan semanal.
   - Motor en `src/domain/engine/planWeek.ts`: días fijados primero; el resto no repite prenda principal en la semana (si no alcanza, la repite y marca `repeatedMain`) y respeta la ventana de días sin repetir.

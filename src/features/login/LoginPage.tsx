@@ -13,6 +13,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<LoginErrors>({});
   const [failed, setFailed] = useState(false);
+  const [unexpected, setUnexpected] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const next = (location.state as { from?: string } | null)?.from ?? '/';
@@ -23,6 +24,7 @@ export function LoginPage() {
     const found = validateLogin(name, password);
     setErrors(found);
     setFailed(false);
+    setUnexpected(false);
     if (Object.keys(found).length > 0 || busy) return;
     setBusy(true);
     try {
@@ -34,6 +36,9 @@ export function LoginPage() {
       }
       startSession(user.id);
       navigate(next, { replace: true });
+    } catch (error) {
+      console.error('[MIAUWFITS] no se pudo ingresar', error);
+      setUnexpected(true);
     } finally {
       setBusy(false);
     }
@@ -84,6 +89,12 @@ export function LoginPage() {
         {failed && (
           <p className="notice notice--error" role="alert" style={{ margin: 0 }}>
             Nombre o contraseña incorrectos.
+          </p>
+        )}
+
+        {unexpected && (
+          <p className="notice notice--error" role="alert" style={{ margin: 0 }}>
+            No se pudo ingresar por un error de la app. Cierra y vuelve a abrir MIAUWFITS; si sigue, avísale a Martin.
           </p>
         )}
 

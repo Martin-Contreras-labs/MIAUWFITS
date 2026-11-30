@@ -1,7 +1,7 @@
 {
   "name": "miauwfits",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "type": "module",
   "description": "Armario digital PWA para crear outfits",
   "scripts": {
@@ -16,6 +16,7 @@
     "@fontsource/inter": "^5.2.0",
     "@fontsource/quicksand": "^5.2.0",
     "@imgly/background-removal": "^1.5.0",
+    "@noble/hashes": "^1.8.0",
     "dexie": "^4.0.11",
     "fflate": "^0.8.3",
     "react": "^19.2.0",

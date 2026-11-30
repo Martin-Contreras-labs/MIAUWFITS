@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { Garment } from '../domain/models/garment';
 import type { Outfit, WearLog } from '../domain/models/outfit';
 import type { User } from '../domain/models/user';
+import type { PlanDay } from '../domain/models/plan';
 import type { WeatherDay } from '../domain/weather';
 
 export type ImageKind = 'ORIGINAL' | 'CUTOUT' | 'USER_CUTOUT' | 'THUMB';
@@ -36,6 +37,7 @@ export class MiauwfitsDB extends Dexie {
   weatherCache!: EntityTable<WeatherCacheRow, 'date'>;
   settings!: EntityTable<SettingRow, 'key'>;
   users!: EntityTable<User, 'id'>;
+  weekPlans!: EntityTable<PlanDay, 'id'>;
 
   constructor() {
     super('miauwfits');
@@ -71,6 +73,11 @@ export class MiauwfitsDB extends Dexie {
             });
         }
       });
+    // Fase 6: plan semanal por usuario. Reemplaza la tabla weekPlan (vacía, clave solo por fecha).
+    this.version(4).stores({
+      weekPlan: null,
+      weekPlans: '++id, &[userId+date], userId, date',
+    });
   }
 }
 

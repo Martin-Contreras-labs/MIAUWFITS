@@ -16,6 +16,9 @@ import {
   setManualClimate,
 } from '../../data/repositories/settings';
 import { listWearLogs, undoWearLog } from '../../data/repositories/wear';
+import { listPlan } from '../../data/repositories/weekPlans';
+import { addDays } from '../../domain/usage';
+import { hasValidOutfit } from '../week/weekContext';
 import { useLiveQuery } from '../../data/useLiveQuery';
 import { ChipGroup } from '../../ui/ChipGroup';
 import { useUser } from '../../ui/RequireUser';
@@ -46,6 +49,7 @@ export function TodayPage() {
   const garments = useLiveQuery(listGarments, []);
   const logs = useLiveQuery(listWearLogs, []);
   const outfits = useLiveQuery(listOutfits, []);
+  const plan = useLiveQuery(() => listPlan(today, addDays(today, 6)), [today]);
   const settings = useLiveQuery(
     async () => ({
       manual: await getManualClimate(today),
@@ -71,6 +75,16 @@ export function TodayPage() {
   const climate: Climate | null = manual ?? (day ? climateOfDay(day) : null);
   const occasion = settings?.occasion ?? 'casual';
 
+  // Outfit del plan semanal para hoy: va primero.
+  const todayRow = plan?.find((p) => p.date === today);
+  const planned = useMemo<Suggestion | null>(() => {
+    if (!garments || !hasValidOutfit(todayRow, garments)) return null;
+    const pieces = todayRow!.garmentIds!.map((id) => garments.find((g) => g.id === id)!);
+    const key = [...todayRow!.garmentIds!].sort((a, b) => a - b).join('-');
+    return { key, garments: pieces, score: 1, parts: { climate: 1, occasion: 1, color: 1, rotation: 1, style: 1 } };
+  }, [garments, todayRow]);
+  const plannedKey = planned?.key ?? null;
+
   const result = useMemo(() => {
     if (!garments || !logs || !settings || !climate) return null;
     const ctx: SuggestContext = {
@@ -80,16 +94,27 @@ export function TodayPage() {
       occasion,
       season: seasonOf(today),
     };
-    const history = logs.map((l) => ({ date: l.date, garmentIds: l.garmentIds }));
+    // Lo usado y lo planificado para los próximos días cuenta para no repetir (el plan de hoy no).
+    const history = [
+      ...logs.map((l) => ({ date: l.date, garmentIds: l.garmentIds })),
+      ...(plan ?? [])
+        .filter((p) => p.date !== today && p.garmentIds)
+        .map((p) => ({ date: p.date, garmentIds: p.garmentIds! })),
+    ];
     return suggestOutfits(garments, ctx, {
       history,
       noRepeatDays: settings.noRepeatDays,
       prefs: settings.prefs,
-      exclude: dismissed,
+      exclude: plannedKey ? new Set([...dismissed, plannedKey]) : dismissed,
     });
-  }, [garments, logs, settings, climate, manual, day, occasion, today, dismissed]);
+  }, [garments, logs, settings, climate, manual, day, occasion, today, dismissed, plan, plannedKey]);
 
   const todayLogs = (logs ?? []).filter((l) => l.date === today);
+  const plannedWorn = planned !== null && todayLogs.some((l) => planned.garments.every((g) => l.garmentIds.includes(g.id)));
+  const cards: Suggestion[] = [
+    ...(planned && !plannedWorn && !dismissed.has(planned.key) ? [planned] : []),
+    ...(result?.ok ? result.suggestions : []),
+  ];
   const wornOutfit = todayLogs
     .map((l) => ({ log: l, outfit: outfits?.find((o) => o.id === l.outfitId) }))
     .find((x) => x.outfit);
@@ -194,7 +219,7 @@ export function TodayPage() {
 
             {loadingWeather && !climate && <div className="suggestion suggestion--placeholder" aria-busy="true" />}
 
-            {result && !result.ok && (
+            {cards.length === 0 && result && !result.ok && (
               <div className="notice" role="status">
                 {result.reason}
                 {dismissed.size > 0 && (
@@ -205,14 +230,15 @@ export function TodayPage() {
               </div>
             )}
 
-            {result?.ok && (
+            {cards.length > 0 && (
               <div className="suggestion-carousel">
-                {result.suggestions.map((s, i) => (
+                {cards.map((s, i) => (
                   <SuggestionCard
                     key={s.key}
                     suggestion={s}
                     index={i}
-                    total={result.suggestions.length}
+                    total={cards.length}
+                    badge={s === planned ? 'De tu plan' : undefined}
                     lookup={lookup}
                     onDismiss={() => dismiss(s)}
                     onSave={async () => {

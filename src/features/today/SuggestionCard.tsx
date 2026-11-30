@@ -7,13 +7,15 @@ type Props = {
   suggestion: Suggestion;
   index: number;
   total: number;
+  /** Etiqueta extra, p. ej. "De tu plan" */
+  badge?: string;
   lookup: GarmentLookup;
   onWear: () => Promise<void>;
   onSave: () => Promise<void>;
   onDismiss: () => Promise<void>;
 };
 
-export function SuggestionCard({ suggestion, index, total, lookup, onWear, onSave, onDismiss }: Props) {
+export function SuggestionCard({ suggestion, index, total, badge, lookup, onWear, onSave, onDismiss }: Props) {
   const items = useMemo(() => collageItems(suggestion.garments), [suggestion.garments]);
   const [busy, setBusy] = useState(false);
   const names = suggestion.garments.map((g) => g.name).join(' · ');
@@ -32,7 +34,7 @@ export function SuggestionCard({ suggestion, index, total, lookup, onWear, onSav
     <article className="suggestion" aria-label={`Sugerencia ${index + 1} de ${total}`}>
       <div className="suggestion__top">
         <span className="suggestion__count">
-          Idea {index + 1} de {total}
+          Idea {index + 1} de {total} {badge && <span className="suggestion__badge">{badge}</span>}
         </span>
         <button type="button" className="link-button" onClick={run(onDismiss)} disabled={busy}>
           Descartar

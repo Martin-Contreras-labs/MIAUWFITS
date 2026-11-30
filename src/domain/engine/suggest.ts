@@ -19,6 +19,8 @@ export type SuggestOptions = {
   prefs?: Preferences;
   /** Claves descartadas en esta sesión */
   exclude?: ReadonlySet<string>;
+  /** Prendas principales (superior o enterizo) que no deben usarse: el plan semanal no las repite. */
+  avoidMainIds?: ReadonlySet<number>;
   limit?: number;
 };
 
@@ -51,7 +53,7 @@ export function isRecentRepeat(baseIds: number[], date: string, history: History
   );
 }
 
-const mainPiece = (pieces: Garment[]) => pieces.find((p) => p.category === 'top' || p.category === 'onepiece')!;
+export const mainPiece = (pieces: Garment[]) => pieces.find((p) => p.category === 'top' || p.category === 'onepiece')!;
 
 /**
  * Motor de sugerencias: filtro duro → armado → reglas de sentido → puntaje → sin repetir.
@@ -115,7 +117,7 @@ export function suggestOutfits(garments: Garment[], ctx: SuggestContext, options
   const usedMain = new Set<number>();
   for (const c of candidates) {
     const main = mainPiece(c.garments).id;
-    if (usedMain.has(main)) continue;
+    if (usedMain.has(main) || options.avoidMainIds?.has(main)) continue;
     usedMain.add(main);
     chosen.push(withAccessories(c, accessories, ctx, lastUsed, prefs));
     if (chosen.length >= limit) break;

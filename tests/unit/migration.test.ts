@@ -24,7 +24,8 @@ describe('migración a armarios separados (versión 3)', () => {
 
     const db = new MiauwfitsDB();
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
+    expect(await db.weekPlans.count()).toBe(0);
     expect(LEGACY_OWNER_ID).toBe(2);
     for (const table of [db.garments, db.images, db.outfits, db.wearLog]) {
       const rows = await table.toArray();

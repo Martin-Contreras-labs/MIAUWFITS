@@ -48,6 +48,11 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - Armarios separados (Dexie versión 3): `garments`, `images`, `outfits` y `wearLog` llevan `userId`; los repositorios filtran con `requireUserId()` de `src/data/session.ts`. Lo creado antes de los usuarios pasó a Gaby (id 2). Ajustes de sugerencias con prefijo `u<id>:` en `settings`; la ubicación y la caché del clima son del teléfono. El tema se recuerda por usuario (`miauwfits.theme.u<id>`).
   - Es un candado de uso personal, no seguridad real: todo vive en el teléfono.
   - En los tests e2e la sesión se fija con `localStorage.setItem('miauwfits.session', '2')`.
+- Fase 6 lista: plan semanal.
+  - Motor en `src/domain/engine/planWeek.ts`: días fijados primero; el resto no repite prenda principal en la semana (si no alcanza, la repite y marca `repeatedMain`) y respeta la ventana de días sin repetir.
+  - Tabla `weekPlans` (Dexie v4) por usuario. La semana son los próximos 7 días (hoy + 6), no lunes a domingo, porque es lo que cubre el pronóstico.
+  - La pantalla completa sola los días vacíos o con prendas archivadas. "Regenerar semana" no toca los fijados; "Cambiar" ajusta ocasión y clima de un día.
+  - En Hoy, el outfit planificado para hoy aparece primero ("De tu plan") y lo planificado para los próximos días cuenta para no repetir.
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
 - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.

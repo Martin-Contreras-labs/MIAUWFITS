@@ -92,7 +92,7 @@ Una base IndexedDB (`miauwfits`) manejada con Dexie, con 8 tablas. Como las etiq
 | `garments` | id, name, category, climates[], occasions[], styles[], seasons[], formality (1–5), warmth (1–5), rainProof, pattern, primaryColor, secondaryColor, colorFamily, size?, brand?, price?, imageId, thumbId, createdAt, archived | Índices en category y en cada arreglo de etiquetas |
 | `images` | id, blob, kind (ORIGINAL, CUTOUT, USER_CUTOUT, THUMB), width, height | WebP: 1024 px la imagen, 256 px la miniatura |
 | `outfits` | id, name, items[{garmentId, x, y, scale, rotation, z}], occasion?, isFavorite, source (MANUAL, SUGGESTED), coverId?, createdAt | El collage guarda posición y capa de cada prenda |
-| `weekPlan` | date (clave), outfitId, occasion, locked | Un outfit por día |
+| `weekPlans` | id, userId, date (único por usuario), garmentIds, occasion, climate (manual o null), locked, repeatedMain, reason | Un outfit por día y usuario. Reemplaza a `weekPlan` desde la versión 4 |
 | `wearLog` | id, date, outfitId?, garmentIds[], tempC?, climate, occasion | Base de la frecuencia de uso |
 | `weatherCache` | date, lat, lon (redondeados), tempMinC, tempMaxC, rainProb, code, fetchedAt | Pronóstico de 7 días |
 | `settings` | key, value | Tema, días sin repetir (4–5), última ubicación |
@@ -110,6 +110,8 @@ db.version(1).stores({
   settings: '&key',
 });
 db.version(2).stores({ users: '++id, &nameKey' });
+// v4: plan semanal por usuario.
+// db.version(4).stores({ weekPlan: null, weekPlans: '++id, &[userId+date], userId, date' });
 // v3: armarios separados. Lo anterior a los usuarios pasa a Gaby (id 2).
 db.version(3).stores({
   garments: '++id, userId, [userId+archived], category, *climates, *occasions, *styles, *seasons, colorFamily, archived, createdAt',
@@ -179,7 +181,7 @@ Barra inferior con 5 pestañas; diseño pensado primero para iPhone (zonas segur
 | Hoy | `/` | Pestaña 1 | Clima, ocasión, outfits sugeridos, "Lo usé hoy" |
 | Armario | `/armario` | Pestaña 2 | Grilla por categoría, búsqueda y filtros |
 | Outfits | `/outfits` | Pestaña 3 | Collages guardados y favoritos |
-| Semana | `/semana` | Pestaña 4 | Plan lunes–domingo con clima; regenerar o fijar días |
+| Semana | `/semana` | Pestaña 4 | Próximos 7 días (hoy + 6, lo que cubre el pronóstico) con clima; regenerar, fijar, otra idea o cambiar ocasión y clima por día |
 | Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, gasto |
 | Agregar prenda | `/prenda/nueva` | Botón + en Armario | Foto → recorte automático → aceptar o subir recorte propio → etiquetas |
 | Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, precio, veces usada |

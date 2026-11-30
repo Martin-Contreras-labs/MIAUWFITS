@@ -47,7 +47,10 @@ async function fillCloset(page: Page) {
 
 test.describe('Fase 4: sugerencias', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('miauwfits.welcomed', '1'));
+    await page.addInitScript(() => {
+      localStorage.setItem('miauwfits.welcomed', '1');
+      localStorage.setItem('miauwfits.session', '2'); // Gaby
+    });
   });
 
   test.describe('con GPS e internet', () => {

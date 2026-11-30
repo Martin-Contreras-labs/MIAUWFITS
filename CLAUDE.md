@@ -42,6 +42,11 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - Sin repetir: la base (superior + inferior, o enterizo) no vuelve antes de N días (4–5, en Ajustes). Para no explotar combinaciones, entran las mejores 14 superiores, 12 inferiores, 8 calzados y 6 abrigos.
   - Aprendizaje: "Guardar" (+1), "Lo usé hoy" (+0,5) y "Descartar" (−1) sobre claves `color:<familias>` y `style:<estilo>`, en `settings`.
   - En el Playwright de este sandbox, WebKit de Linux falla al guardar Blobs en IndexedDB (también en la Fase 2 sin cambios); el perfil Android pasa completo. Verificar iPhone en un Mac o en el teléfono.
+- Fase 5 lista (agregada después del plan original; Semana pasa a ser la 6 y Publicación la 7): usuarios locales.
+  - Tabla `users` (Dexie versión 2), PBKDF2-SHA256 con WebCrypto en `src/data/auth/password.ts`. Cuentas iniciales Martin (id 1) y Gaby (id 2) creadas por `ensureDefaultUsers()`; en el código solo están sal y hash, porque el repo es público.
+  - Sesión = id en `localStorage` (`miauwfits.session`). `RequireUser` protege todas las rutas salvo `/bienvenida` e `/ingresar`. Cerrar sesión en Ajustes.
+  - Es un candado de uso personal, no seguridad real: todo vive en el teléfono y los datos no se separan por usuario.
+  - En los tests e2e la sesión se fija con `localStorage.setItem('miauwfits.session', '2')`.
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
 - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.

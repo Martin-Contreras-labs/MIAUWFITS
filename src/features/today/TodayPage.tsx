@@ -18,6 +18,7 @@ import {
 import { listWearLogs, undoWearLog } from '../../data/repositories/wear';
 import { useLiveQuery } from '../../data/useLiveQuery';
 import { ChipGroup } from '../../ui/ChipGroup';
+import { useUser } from '../../ui/RequireUser';
 import { EmptyState } from '../../ui/EmptyState';
 import { HangerIcon, RefreshIcon } from '../../ui/icons';
 import { CollageCanvas, type GarmentLookup } from '../collage/CollageCanvas';
@@ -40,6 +41,7 @@ export function formatToday(date: Date): string {
 
 export function TodayPage() {
   const navigate = useNavigate();
+  const user = useUser();
   const today = localISODate();
   const garments = useLiveQuery(listGarments, []);
   const logs = useLiveQuery(listWearLogs, []);
@@ -101,7 +103,7 @@ export function TodayPage() {
 
   return (
     <>
-      <h1 className="page-title">Hola, Gaby</h1>
+      <h1 className="page-title">Hola, {user.name}</h1>
       <p className="page-subtitle">{formatToday(new Date())}</p>
 
       {garments !== undefined && active.length === 0 && (

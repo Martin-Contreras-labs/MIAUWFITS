@@ -85,7 +85,7 @@ Datos          IndexedDB (Dexie) · Recorte WASM · Service worker · Clima (GPS
 
 ## Modelo de datos local
 
-Una base IndexedDB (`miauwfits`) manejada con Dexie, con 7 tablas. Como las etiquetas son listas fijas, se guardan como arreglos con índice múltiple: no hace falta tabla de etiquetas.
+Una base IndexedDB (`miauwfits`) manejada con Dexie, con 8 tablas. Como las etiquetas son listas fijas, se guardan como arreglos con índice múltiple: no hace falta tabla de etiquetas.
 
 | Tabla | Campos principales | Notas |
 | --- | --- | --- |
@@ -96,6 +96,7 @@ Una base IndexedDB (`miauwfits`) manejada con Dexie, con 7 tablas. Como las etiq
 | `wearLog` | id, date, outfitId?, garmentIds[], tempC?, climate, occasion | Base de la frecuencia de uso |
 | `weatherCache` | date, lat, lon (redondeados), tempMinC, tempMaxC, rainProb, code, fetchedAt | Pronóstico de 7 días |
 | `settings` | key, value | Tema, días sin repetir (4–5), última ubicación |
+| `users` | id, name, nameKey (único, minúsculas), passwordHash, salt, iterations, createdAt | Desde la versión 2 de la base. Contraseña con PBKDF2-SHA256 (210.000 iteraciones), nunca en texto |
 
 ```ts
 export const db = new Dexie('miauwfits') as MiauwfitsDB;
@@ -108,6 +109,7 @@ db.version(1).stores({
   weatherCache: '&date',
   settings: '&key',
 });
+db.version(2).stores({ users: '++id, &nameKey' });
 ```
 
 La frecuencia de uso no se guarda: se calcula desde `wearLog` (veces usada, último uso). Con cientos de prendas, la grilla usa miniaturas y lista virtualizada.
@@ -178,6 +180,7 @@ Barra inferior con 5 pestañas; diseño pensado primero para iPhone (zonas segur
 | Clima manual | Hoja inferior | Sin internet o al tocar el clima | Calor, Templado, Frío |
 | Ajustes | `/ajustes` | Ícono superior | Tema, días sin repetir, ubicación, respaldo |
 | Bienvenida | `/bienvenida` | Primera apertura | Logo, cómo instalar, permiso de ubicación |
+| Ingresar | `/ingresar` | Sin sesión, después de la bienvenida | Nombre y contraseña; vuelve a la pantalla pedida |
 
 ## Estructura del proyecto
 
@@ -212,8 +215,9 @@ MIAUWFITS/
 | 2. Armario | Agregar prenda, recorte automático con opción de recorte propio, color, etiquetas, filtros | 50 prendas cargadas y filtrables sin lentitud |
 | 3. Outfits | Editor de collage, favoritos, "Lo usé hoy" | Historial de uso visible por prenda |
 | 4. Sugerencias | Clima (GPS + manual) y motor con reglas | Tests del motor en verde, sin repetir en 5 días |
-| 5. Semana | Plan semanal con pronóstico | 7 días sin prenda principal repetida |
-| 6. Publicación | Estadísticas, respaldo .zip, TWA en Play Store (prueba interna) | Martin la instala desde Play Store |
+| 5. Usuarios | Tabla `users`, pantalla de ingreso, cerrar sesión en Ajustes; cuentas Martin y Gaby | Sin sesión no se ve ninguna pantalla; la sesión sobrevive al recargar |
+| 6. Semana | Plan semanal con pronóstico | 7 días sin prenda principal repetida |
+| 7. Publicación | Estadísticas, respaldo .zip, TWA en Play Store (prueba interna) | Martin la instala desde Play Store |
 
 ## Decisiones tomadas
 
@@ -238,5 +242,6 @@ MIAUWFITS/
 | 17 | Logo | Cara de la gata de la foto, sin cuerpo ni fondo |
 | 18 | Idioma | Solo español |
 | 19 | Mockups | Sí, en el canvas de diseño |
+| 20 | Usuarios | Solo nombre y contraseña, guardados en el teléfono. Cuentas iniciales Martin y Gaby. Las prendas y outfits se comparten entre cuentas del mismo teléfono |
 
 Pendientes: nombre de la URL (p. ej. `miauwfits.pages.dev`), quién crea la cuenta de Google Play (USD 25), repo privado o público, versión de iOS del iPhone de Gaby.

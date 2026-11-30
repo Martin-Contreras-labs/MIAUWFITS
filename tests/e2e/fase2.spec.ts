@@ -20,7 +20,10 @@ async function addGarment(page: Page, name: string, climate: string) {
 
 test.describe('Fase 2: armario', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('miauwfits.welcomed', '1'));
+    await page.addInitScript(() => {
+      localStorage.setItem('miauwfits.welcomed', '1');
+      localStorage.setItem('miauwfits.session', '2'); // Gaby
+    });
   });
 
   test('pide los datos obligatorios antes de guardar', async ({ page }) => {

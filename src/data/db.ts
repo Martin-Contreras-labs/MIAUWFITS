@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Garment } from '../domain/models/garment';
 import type { Outfit, WearLog } from '../domain/models/outfit';
+import type { User } from '../domain/models/user';
 import type { WeatherDay } from '../domain/weather';
 
 export type ImageKind = 'ORIGINAL' | 'CUTOUT' | 'USER_CUTOUT' | 'THUMB';
@@ -30,6 +31,7 @@ export class MiauwfitsDB extends Dexie {
   wearLog!: EntityTable<WearLog, 'id'>;
   weatherCache!: EntityTable<WeatherCacheRow, 'date'>;
   settings!: EntityTable<SettingRow, 'key'>;
+  users!: EntityTable<User, 'id'>;
 
   constructor() {
     super('miauwfits');
@@ -41,6 +43,10 @@ export class MiauwfitsDB extends Dexie {
       wearLog: '++id, date, outfitId, *garmentIds',
       weatherCache: '&date',
       settings: '&key',
+    });
+    // Fase 5: usuarios. Las cuentas iniciales se crean con ensureDefaultUsers().
+    this.version(2).stores({
+      users: '++id, &nameKey',
     });
   }
 }

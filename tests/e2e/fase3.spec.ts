@@ -17,7 +17,10 @@ async function addGarment(page: Page, name: string, category?: string) {
 
 test.describe('Fase 3: outfits', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('miauwfits.welcomed', '1'));
+    await page.addInitScript(() => {
+      localStorage.setItem('miauwfits.welcomed', '1');
+      localStorage.setItem('miauwfits.session', '2'); // Gaby
+    });
     await addGarment(page, 'Polera');
     await addGarment(page, 'Jeans', 'Parte inferior');
   });

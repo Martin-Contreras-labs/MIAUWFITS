@@ -945,3 +945,29 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+
+/* ---------- Ingreso y cuenta ---------- */
+
+.login {
+  justify-content: center;
+}
+
+.login__logo {
+  width: 110px;
+  height: 110px;
+}
+
+.login__form {
+  width: 100%;
+  max-width: 360px;
+  margin-top: 12px;
+  gap: 16px;
+  text-align: left;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

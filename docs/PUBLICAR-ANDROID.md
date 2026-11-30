@@ -1,7 +1,7 @@
 # Publicar MIAUWFITS en Google Play (prueba interna)
 
 La app de Android es la misma PWA empaquetada como **TWA** (Trusted Web Activity) con Bubblewrap. El APK solo abre
-`https://miauwfits-gaby.pages.dev` en Chrome a pantalla completa, así que cada deploy en Cloudflare Pages actualiza la app sin subir
+`https://miauwfits.pages.dev` en Chrome a pantalla completa, así que cada deploy en Cloudflare Pages actualiza la app sin subir
 una versión nueva a Play.
 
 Datos fijos (en `android/twa-manifest.json`):
@@ -9,13 +9,13 @@ Datos fijos (en `android/twa-manifest.json`):
 | Campo | Valor |
 | --- | --- |
 | Paquete | `cl.miauwfits.app` (no se puede cambiar después de publicar) |
-| Sitio | `miauwfits-gaby.pages.dev` |
+| Sitio | `miauwfits.pages.dev` |
 | Android mínimo | 9 (API 28) |
 | Ubicación | delegada a Chrome (`locationDelegation`) |
 
 ## 1. Antes de empezar
 
-1. La PWA tiene que estar publicada y funcionando en `https://miauwfits-gaby.pages.dev` (push a `main`).
+1. La PWA tiene que estar publicada y funcionando en `https://miauwfits.pages.dev` (push a `main`).
 2. Cuenta de desarrollador de Google Play: https://play.google.com/console (USD 25, pago único). Se puede crear como cuenta personal.
 3. En el PC: Node 20 o más nuevo. Bubblewrap descarga solo el JDK 17 y el SDK de Android la primera vez.
 
@@ -40,7 +40,7 @@ Si `bubblewrap build` dice que el manifiesto cambió, corre `bubblewrap update` 
 
 1. **Crear app** → nombre "MIAUWFITS", idioma Español (Latinoamérica), App, Gratis.
 2. Completa lo mínimo del panel:
-   - **Política de privacidad**: `https://miauwfits-gaby.pages.dev/privacidad.html`
+   - **Política de privacidad**: `https://miauwfits.pages.dev/privacidad.html`
    - **Seguridad de los datos**: no recopila ni comparte datos (todo queda en el teléfono; la ubicación aproximada solo se usa para
      pedir el clima a Open-Meteo y no se guarda en ningún servidor propio).
    - **Público objetivo**: 18 años o más. **Anuncios**: no.
@@ -57,7 +57,7 @@ Sin este paso la app abre con una barra de dirección arriba.
    `PEGA_AQUI_LA_HUELLA_SHA256_DE_PLAY_CONSOLE` por esa huella (formato `AB:CD:...`).
    Si también vas a instalar el `app-release-signed.apk` a mano, agrega como segunda huella la del keystore local
    (`bubblewrap fingerprint list`).
-3. Push a `main` y revisa que abra: `https://miauwfits-gaby.pages.dev/.well-known/assetlinks.json`.
+3. Push a `main` y revisa que abra: `https://miauwfits.pages.dev/.well-known/assetlinks.json`.
 4. Comprueba con https://developers.google.com/digital-asset-links/tools/generator (sitio + paquete + huella).
 
 ## 5. Instalar (Martin)

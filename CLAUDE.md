@@ -66,7 +66,7 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
 - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.
-- URL de producción: `miauwfits-gaby.pages.dev` (Cloudflare Pages, build `npm run build`, salida `dist`).
+- URL de producción: `miauwfits.pages.dev` (Cloudflare Pages, build `npm run build`, salida `dist`).
 
 ## Flujo de trabajo
 

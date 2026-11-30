@@ -1,6 +1,6 @@
 {
   "packageId": "cl.miauwfits.app",
-  "host": "miauwfits-gaby.pages.dev",
+  "host": "miauwfits.pages.dev",
   "name": "MIAUWFITS",
   "launcherName": "MIAUWFITS",
   "display": "standalone",
@@ -14,8 +14,8 @@
   "backgroundColor": "#FFF5F7",
   "enableNotifications": false,
   "startUrl": "/",
-  "iconUrl": "https://miauwfits-gaby.pages.dev/icons/icon-512.png",
-  "maskableIconUrl": "https://miauwfits-gaby.pages.dev/icons/maskable-512.png",
+  "iconUrl": "https://miauwfits.pages.dev/icons/icon-512.png",
+  "maskableIconUrl": "https://miauwfits.pages.dev/icons/maskable-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./miauwfits-upload.keystore",
@@ -25,7 +25,7 @@
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "https://miauwfits-gaby.pages.dev/manifest.webmanifest",
+  "webManifestUrl": "https://miauwfits.pages.dev/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {
     "locationDelegation": { "enabled": true }
@@ -34,7 +34,7 @@
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "fullScopeUrl": "https://miauwfits-gaby.pages.dev/",
+  "fullScopeUrl": "https://miauwfits.pages.dev/",
   "minSdkVersion": 28,
   "fingerprints": []
 }

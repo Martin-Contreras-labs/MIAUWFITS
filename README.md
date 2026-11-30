@@ -7,7 +7,7 @@ Armario digital de uso personal: guarda tus prendas con foto, arma outfits tipo 
 - **iPhone (iOS 16.4 o superior):** Safari → Compartir → "Agregar a inicio".
 - **Android (Chrome):** menú ⋮ → "Instalar app".
 
-URL: https://miauwfits-gaby.pages.dev (Cloudflare Pages, ver abajo).
+URL: https://miauwfits.pages.dev (Cloudflare Pages, ver abajo).
 
 ## Desarrollo
 
@@ -28,8 +28,8 @@ Para probar en tu teléfono durante el desarrollo, abre la URL de red que muestr
 
 1. En https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
 2. Elige el repositorio `Martin-Contreras-labs/MIAUWFITS`, rama `main`.
-3. Nombre del proyecto: `miauwfits-gaby` (eso da la URL `miauwfits-gaby.pages.dev`).
-4. Framework preset: **Vite** · Build command: `npm run build` · Output directory: `dist`.
+3. Nombre del proyecto: `miauwfits` (eso da la URL `miauwfits.pages.dev`).
+4. Framework preset: **None** (no VitePress) · Build command: `npm run build` · Output directory: `dist`.
 5. En **Environment variables** agrega `NODE_VERSION` = `22`.
 6. **Save and Deploy**. Cada push a `main` vuelve a publicar la app sola.
 
@@ -46,4 +46,9 @@ Para probar en tu teléfono durante el desarrollo, abre la URL de red que muestr
 - [x] Fase 0: arquitectura, logo y mockups
 - [x] Fase 1: base PWA instalable, temas Rosado / Gris, 5 pestañas, bienvenida con instrucciones de instalación
 - [x] Fase 2: armario (fotos, recorte automático, recorte propio, colores, etiquetas, búsqueda y filtros)
-- [ ] Fase 3: outfits (collage, favoritos, "Lo usé hoy")
+- [x] Fase 3: outfits (collage, favoritos, "Lo usé hoy")
+- [x] Fase 4: clima (GPS + Open-Meteo o elección manual) y sugerencias sin repetir en 4–5 días
+- [x] Fase 5: usuarios (Martin y Gaby) con armarios separados y cambio de contraseña
+- [x] Fase 6: plan semanal con pronóstico
+- [x] Fase 7: estadísticas, respaldo .zip, fondo y animaciones; publicada en Cloudflare Pages
+- [ ] Play Store (prueba interna): pasos en [`docs/PUBLICAR-ANDROID.md`](docs/PUBLICAR-ANDROID.md)

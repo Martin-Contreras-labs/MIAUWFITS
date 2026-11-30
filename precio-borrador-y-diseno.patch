@@ -1,0 +1,1661 @@
+From 81bff4fc2dddb144fbfe066495770fce3feb6487 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 01:27:27 -0300
+Subject: [PATCH 1/2] Sin precio y "Nueva prenda" no se pierde al salir
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Se quita el precio del formulario, la ficha y Estadísticas (sección Gasto).
+- Nueva prenda guarda cada paso (fotos y formulario) por usuario y lo retoma al volver, incluso tras cerrar la app.
+- Armario avisa "Tienes una prenda a medias"; "Empezar de nuevo" lo descarta.
+- Test e2e: salir al menú, volver, recargar y terminar.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016Sd2nreXUT7WqGecJ5GWkc
+---
+ CLAUDE.md                                  |  4 +-
+ docs/ARCHITECTURE.md                       | 10 +--
+ package-lock.json                          |  2 +-
+ package.json                               |  2 +-
+ src/data/repositories/garmentDraft.ts      | 30 +++++++
+ src/data/repositories/settings.ts          |  2 +-
+ src/domain/models/garment.ts               | 11 +--
+ src/domain/stats.ts                        | 32 +------
+ src/features/closet/ClosetPage.tsx         |  9 ++
+ src/features/garment/AddGarmentPage.tsx    | 98 ++++++++++++++++++++--
+ src/features/garment/GarmentDetailPage.tsx |  7 --
+ src/features/garment/GarmentForm.tsx       | 16 +---
+ src/features/stats/StatsPage.tsx           | 49 +----------
+ src/ui/components.css                      | 24 ++++++
+ tests/e2e/borrador.spec.ts                 | 70 ++++++++++++++++
+ tests/unit/closet.test.ts                  |  4 -
+ tests/unit/stats.test.ts                   | 16 +---
+ 17 files changed, 242 insertions(+), 144 deletions(-)
+ create mode 100644 src/data/repositories/garmentDraft.ts
+ create mode 100644 tests/e2e/borrador.spec.ts
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 508c453..047b1e9 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -55,7 +55,9 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
+   - La pantalla completa sola los días vacíos o con prendas archivadas. "Regenerar semana" no toca los fijados; "Cambiar" ajusta ocasión y clima de un día.
+   - En Hoy, el outfit planificado para hoy aparece primero ("De tu plan") y lo planificado para los próximos días cuenta para no repetir.
+ - Fase 7 (código) lista: estadísticas, respaldo .zip y cuenta.
+-  - Estadísticas en `src/domain/stats.ts` (más y menos usadas, familias y colores, categorías, gasto y costo por uso). Solo prendas no archivadas.
++  - Estadísticas en `src/domain/stats.ts` (más y menos usadas, familias y colores, categorías). Solo prendas no archivadas.
++- Sin precio (pedido de Gaby): se quitó del formulario, la ficha y Estadísticas. `Garment.price` queda opcional solo por datos antiguos.
++- "Nueva prenda" guarda cada paso (fotos y formulario) en `settings` (`u<id>:garment.pending`, ver `src/data/repositories/garmentDraft.ts`). Si Gaby sale al menú, cambia de app o se cierra, la retoma; el Armario muestra "Tienes una prenda a medias". Se borra al guardar o con "Empezar de nuevo".
+   - Respaldo con fflate: `miauwfits.json` + `images/<id>.webp`. Formato en `src/domain/backup.ts` (`BACKUP_FORMAT = 1`). Importar **reemplaza** el armario del usuario con sesión y remapea todos los ids; sirve para pasar el armario a otra cuenta o teléfono. En iPhone se ofrece compartir ("Guardar en Archivos"); si no, descarga.
+   - Ajustes › Cuenta: cambiar contraseña (mín. 4 caracteres) y cerrar sesión.
+   - Play Store: `android/twa-manifest.json` (paquete `cl.miauwfits.app`), `android/assetlinks.template.json`, guía paso a paso en `docs/PUBLICAR-ANDROID.md`, política en `public/privacidad.html`. Falta lo que requiere a Martin: cuenta de Play (USD 25), keystore, subir el .aab y la huella en `public/.well-known/assetlinks.json`.
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index aa5141b..0251a3a 100644
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -48,7 +48,7 @@ Cuatro objetos: **prenda**, **outfit** (collage de prendas), **plan semanal** y
+ | Paleta de colores | Color principal + secundario detectados de la foto; familia: neutro, cálido, frío, pastel, tierra | Combinaciones armónicas |
+ | Estampado | Liso, estampado | Máximo una pieza estampada por outfit |
+ | Frecuencia de uso | Calculada: veces usada, último uso, días sin usar | Rotar prendas y no repetir |
+-| Datos de compra | Talla, marca, precio (opcionales) | Ficha de la prenda y estadísticas |
++| Datos de compra | Talla y marca (opcionales) | Ficha de la prenda |
+ 
+ **Unisex:** no se clasifica por género; las categorías son por función de la prenda y los estilos por estética.
+ 
+@@ -63,7 +63,7 @@ Funciones v1:
+ - [ ] No repetir un outfit hasta pasados 5 días (ajustable entre 4 y 5)
+ - [ ] Planificación semanal: un outfit por día con el pronóstico de 7 días, editable
+ - [ ] Marcar "Lo usé hoy" y calendario de uso
+-- [ ] Favoritos y estadísticas (más y menos usadas, colores del armario, gasto por prenda)
++- [ ] Favoritos y estadísticas (más y menos usadas, colores del armario)
+ - [ ] Tema Rosado pastel por defecto y Gris oscuro opcional
+ - [ ] Exportar e importar respaldo (.zip)
+ 
+@@ -182,9 +182,9 @@ Barra inferior con 5 pestañas; diseño pensado primero para iPhone (zonas segur
+ | Armario | `/armario` | Pestaña 2 | Grilla por categoría, búsqueda y filtros |
+ | Outfits | `/outfits` | Pestaña 3 | Collages guardados y favoritos |
+ | Semana | `/semana` | Pestaña 4 | Próximos 7 días (hoy + 6, lo que cubre el pronóstico) con clima; regenerar, fijar, otra idea o cambiar ocasión y clima por día |
+-| Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, gasto |
++| Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, categorías |
+ | Agregar prenda | `/prenda/nueva` | Botón + en Armario | Foto → recorte automático → aceptar o subir recorte propio → etiquetas |
+-| Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, precio, veces usada |
++| Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, veces usada |
+ | Editor de collage | `/outfit/:id/editar` | Outfits o "Guardar" en sugerencia | Lienzo con prendas arrastrables y bandeja inferior |
+ | Clima manual | Hoja inferior | Sin internet o al tocar el clima | Calor, Templado, Frío |
+ | Ajustes | `/ajustes` | Ícono superior | Tema, días sin repetir, ubicación, respaldo |
+@@ -242,7 +242,7 @@ MIAUWFITS/
+ | 8 | Volumen | Mucha ropa: miniaturas, WebP y lista virtualizada |
+ | 9 | Recorte | Automático; si no gusta, la usuaria sube su propia imagen recortada |
+ | 10 | Etiquetas | Listas fijas; solo Martin agrega valores en el código |
+-| 11 | Datos extra | Talla, marca y precio; sin lugar de compra |
++| 11 | Datos extra | Talla y marca (opcionales). El precio se quitó: no aportaba como filtro |
+ | 12 | Outfit | Collage libre |
+ | 13 | Repetición | No repetir en 4–5 días (5 por defecto) |
+ | 14 | Planificación | Plan semanal incluido |
+diff --git a/package-lock.json b/package-lock.json
+index 17f5288..37956b1 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "miauwfits",
+-  "version": "0.7.1",
++  "version": "0.7.2",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+diff --git a/package.json b/package.json
+index 97bb081..3ecbfdd 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "miauwfits",
+   "private": true,
+-  "version": "0.7.1",
++  "version": "0.7.2",
+   "type": "module",
+   "description": "Armario digital PWA para crear outfits",
+   "scripts": {
+diff --git a/src/data/repositories/garmentDraft.ts b/src/data/repositories/garmentDraft.ts
+new file mode 100644
+index 0000000..60a2836
+--- /dev/null
++++ b/src/data/repositories/garmentDraft.ts
+@@ -0,0 +1,30 @@
++import type { GarmentDraft } from '../../domain/models/garment';
++import type { EncodedImage } from '../imaging/image';
++import type { PreparedImages } from '../imaging/garmentImages';
++import { getSetting, mine, setSetting } from './settings';
++
++/**
++ * Prenda a medio agregar. Se guarda en el teléfono en cada paso, así que si Gaby sale de la pantalla
++ * (toca el menú, cambia de app o el iPhone cierra la app) la retoma donde quedó.
++ */
++export type PendingGarment =
++  | { step: 'review'; images: PreparedImages; original: EncodedImage; savedAt: number }
++  | { step: 'failed'; original: EncodedImage; message: string; savedAt: number }
++  | { step: 'details'; images: PreparedImages; draft: GarmentDraft; savedAt: number };
++
++const KEY = 'garment.pending';
++
++export const loadPendingGarment = () => getSetting<PendingGarment | null>(mine(KEY), null);
++
++type WithoutTime<T> = T extends unknown ? Omit<T, 'savedAt'> : never;
++
++export async function savePendingGarment(pending: WithoutTime<PendingGarment>, userKey = mine(KEY)): Promise<void> {
++  await setSetting(userKey, { ...pending, savedAt: Date.now() });
++}
++
++export async function clearPendingGarment(): Promise<void> {
++  await setSetting(mine(KEY), null);
++}
++
++/** Clave del usuario actual; se fija al empezar para no guardar en otra cuenta si cambia la sesión a mitad del recorte. */
++export const pendingKey = () => mine(KEY);
+diff --git a/src/data/repositories/settings.ts b/src/data/repositories/settings.ts
+index 191e3e2..3a9e771 100644
+--- a/src/data/repositories/settings.ts
++++ b/src/data/repositories/settings.ts
+@@ -14,7 +14,7 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
+ }
+ 
+ /** Clave de un ajuste propio de cada usuario (las demás, como la ubicación, son del teléfono). */
+-const mine = (key: string) => `u${requireUserId()}:${key}`;
++export const mine = (key: string) => `u${requireUserId()}:${key}`;
+ 
+ export const KEYS = {
+   noRepeatDays: 'suggest.noRepeatDays',
+diff --git a/src/domain/models/garment.ts b/src/domain/models/garment.ts
+index 1c2d988..7b54db1 100644
+--- a/src/domain/models/garment.ts
++++ b/src/domain/models/garment.ts
+@@ -22,7 +22,7 @@ export type Garment = {
+   colorFamily: ColorFamily;
+   size?: string;
+   brand?: string;
+-  /** Pesos chilenos, entero */
++  /** Ya no se pide (se quitó del formulario). Se conserva solo para no romper datos antiguos. */
+   price?: number;
+   /** Imagen que se muestra (recorte automático o recorte subido) */
+   imageId: number;
+@@ -55,7 +55,7 @@ export function emptyDraft(category: Category = 'top'): GarmentDraft {
+   };
+ }
+ 
+-export type DraftErrors = Partial<Record<'name' | 'climates' | 'occasions' | 'seasons' | 'price', string>>;
++export type DraftErrors = Partial<Record<'name' | 'climates' | 'occasions' | 'seasons', string>>;
+ 
+ export function validateDraft(draft: GarmentDraft): DraftErrors {
+   const errors: DraftErrors = {};
+@@ -64,9 +64,6 @@ export function validateDraft(draft: GarmentDraft): DraftErrors {
+   if (draft.climates.length === 0) errors.climates = 'Elige al menos un clima.';
+   if (draft.occasions.length === 0) errors.occasions = 'Elige al menos una ocasión.';
+   if (draft.seasons.length === 0) errors.seasons = 'Elige al menos una temporada.';
+-  if (draft.price !== undefined && (!Number.isInteger(draft.price) || draft.price < 0)) {
+-    errors.price = 'El precio debe ser un número entero.';
+-  }
+   return errors;
+ }
+ 
+@@ -87,7 +84,3 @@ function clamp(n: number, min: number, max: number): number {
+   return Math.min(max, Math.max(min, n));
+ }
+ 
+-const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+-export function formatPrice(price: number): string {
+-  return clp.format(price);
+-}
+diff --git a/src/domain/stats.ts b/src/domain/stats.ts
+index fe2d078..c07d654 100644
+--- a/src/domain/stats.ts
++++ b/src/domain/stats.ts
+@@ -7,7 +7,6 @@ import { daysBetween, usageByGarment, usageOf } from './usage';
+ export type GarmentUse = { garment: Garment; count: number; lastDate: string | null; daysSince: number | null };
+ export type Share<T> = { id: T; label: string; count: number; pct: number };
+ export type ColorCount = { name: string; hex: string; count: number };
+-export type CostPerUse = { garment: Garment; price: number; uses: number; perUse: number };
+ 
+ export type Stats = {
+   activeCount: number;
+@@ -20,21 +19,11 @@ export type Stats = {
+   families: Share<ColorFamily>[];
+   colors: ColorCount[];
+   categories: Share<Category>[];
+-  spend: {
+-    total: number;
+-    pricedCount: number;
+-    /** Gasto total ÷ usos totales de las prendas con precio; null sin usos */
+-    avgPerUse: number | null;
+-    /** Las que más "rinden" (menor costo por uso, con al menos un uso) */
+-    best: CostPerUse[];
+-    /** Las que menos rinden (mayor costo por uso; sin usos cuenta el precio completo) */
+-    worst: CostPerUse[];
+-  };
+ };
+ 
+ const pct = (n: number, total: number) => (total === 0 ? 0 : Math.round((n / total) * 100));
+ 
+-/** Estadísticas del armario a partir de las prendas y el registro de uso. Solo cuenta prendas no archivadas. */
++/** Estadísticas del armario (sin precios: se quitaron de la app) a partir de las prendas y el registro de uso. Solo cuenta prendas no archivadas. */
+ export function getStats(garments: Garment[], logs: WearLog[], today: string, top = 5): Stats {
+   const active = garments.filter((g) => g.archived === 0);
+   const usage = usageByGarment(logs);
+@@ -87,15 +76,6 @@ export function getStats(garments: Garment[], logs: WearLog[], today: string, to
+     return { id, label, count, pct: pct(count, active.length) };
+   }).filter((c) => c.count > 0);
+ 
+-  const priced = uses.filter((u) => typeof u.garment.price === 'number' && u.garment.price > 0);
+-  const total = priced.reduce((s, u) => s + u.garment.price!, 0);
+-  const totalUses = priced.reduce((s, u) => s + u.count, 0);
+-  const cpu: CostPerUse[] = priced.map((u) => ({
+-    garment: u.garment,
+-    price: u.garment.price!,
+-    uses: u.count,
+-    perUse: Math.round(u.garment.price! / Math.max(1, u.count)),
+-  }));
+ 
+   return {
+     activeCount: active.length,
+@@ -107,15 +87,5 @@ export function getStats(garments: Garment[], logs: WearLog[], today: string, to
+     families,
+     colors,
+     categories,
+-    spend: {
+-      total,
+-      pricedCount: priced.length,
+-      avgPerUse: totalUses > 0 ? Math.round(total / totalUses) : null,
+-      best: cpu
+-        .filter((c) => c.uses > 0)
+-        .sort((a, b) => a.perUse - b.perUse)
+-        .slice(0, 3),
+-      worst: [...cpu].sort((a, b) => b.perUse - a.perUse || a.uses - b.uses).slice(0, 3),
+-    },
+   };
+ }
+diff --git a/src/features/closet/ClosetPage.tsx b/src/features/closet/ClosetPage.tsx
+index 53e2ef2..3940774 100644
+--- a/src/features/closet/ClosetPage.tsx
++++ b/src/features/closet/ClosetPage.tsx
+@@ -4,6 +4,7 @@ import { NO_FILTERS, countActiveFilters, filterGarments, type ClosetFilters } fr
+ import { CATEGORIES, CLIMATES, COLOR_FAMILIES, OCCASIONS, SEASONS, STYLES, labelOf, type Category } from '../../domain/models/tags';
+ import { listGarments } from '../../data/repositories/garments';
+ import { listWearLogs } from '../../data/repositories/wear';
++import { loadPendingGarment } from '../../data/repositories/garmentDraft';
+ import { localISODate, usageByGarment, usageLabel, usageOf } from '../../domain/usage';
+ import { useLiveQuery } from '../../data/useLiveQuery';
+ import { ChipGroup } from '../../ui/ChipGroup';
+@@ -52,6 +53,7 @@ export function ClosetPage() {
+   const total = useMemo(() => (garments ?? []).filter((g) => !g.archived).length, [garments]);
+   const countFor = useCallback((f: ClosetFilters) => filterGarments(garments ?? [], f, query).length, [garments, query]);
+   const closeSheet = useCallback(() => setSheetOpen(false), []);
++  const pending = useLiveQuery(loadPendingGarment, []);
+   const activeCount = countActiveFilters(filters);
+ 
+   return (
+@@ -61,6 +63,13 @@ export function ClosetPage() {
+         <span className="page-subtitle">{total === 1 ? '1 prenda' : `${total} prendas`}</span>
+       </div>
+ 
++      {pending && (
++        <Link to="/prenda/nueva" className="notice pending-notice pending-notice--link">
++          <span>Tienes una prenda a medias.</span>
++          <strong>Continuar</strong>
++        </Link>
++      )}
++
+       {garments !== undefined && total === 0 ? (
+         <EmptyState
+           icon={<HangerIcon size={40} />}
+diff --git a/src/features/garment/AddGarmentPage.tsx b/src/features/garment/AddGarmentPage.tsx
+index d8d510e..3408e77 100644
+--- a/src/features/garment/AddGarmentPage.tsx
++++ b/src/features/garment/AddGarmentPage.tsx
+@@ -1,8 +1,15 @@
+-import { useState, type ChangeEvent, type ReactNode } from 'react';
++import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+ import { Link, useNavigate } from 'react-router';
+ import { colorName } from '../../domain/colors';
+ import { emptyDraft, validateDraft, type DraftErrors, type GarmentDraft } from '../../domain/models/garment';
+ import { createGarment } from '../../data/repositories/garments';
++import {
++  clearPendingGarment,
++  loadPendingGarment,
++  pendingKey,
++  savePendingGarment,
++  type PendingGarment,
++} from '../../data/repositories/garmentDraft';
+ import type { EncodedImage } from '../../data/imaging/image';
+ import {
+   prepareAutoCutout,
+@@ -38,25 +45,85 @@ function errorMessage(error: unknown): string {
+   return error instanceof Error ? error.message : 'Algo salió mal.';
+ }
+ 
++/** Paso guardado → paso de la pantalla. */
++function stepFromPending(p: PendingGarment): Step {
++  if (p.step === 'review') return { name: 'review', images: p.images, original: p.original };
++  if (p.step === 'failed') return { name: 'failed', original: p.original, message: p.message };
++  return { name: 'details', images: p.images };
++}
++
+ export function AddGarmentPage() {
+   const navigate = useNavigate();
+-  const [step, setStep] = useState<Step>({ name: 'photo' });
++  const [step, setStepState] = useState<Step>({ name: 'photo' });
+   const [draft, setDraft] = useState<GarmentDraft>(emptyDraft());
+   const [errors, setErrors] = useState<DraftErrors>({});
+   const [saving, setSaving] = useState(false);
+   const [inlineError, setInlineError] = useState<string>();
++  const [loaded, setLoaded] = useState(false);
++  const [restored, setRestored] = useState(false);
++  // La clave se fija al abrir: si el recorte termina con la pantalla cerrada, se guarda igual en la cuenta correcta.
++  const key = useRef(pendingKey()).current;
++  const draftRef = useRef(draft);
++  draftRef.current = draft;
++
++  /**
++   * Cambia de paso y lo guarda en el teléfono. Se llama también cuando la pantalla ya se cerró
++   * (por ejemplo, si el recorte termina después de que Gaby tocó el menú): así nada se pierde.
++   */
++  const setStep = (next: Step, nextDraft?: GarmentDraft) => {
++    setStepState(next);
++    if (next.name === 'review') void savePendingGarment({ step: 'review', images: next.images, original: next.original }, key);
++    else if (next.name === 'failed') void savePendingGarment({ step: 'failed', original: next.original, message: next.message }, key);
++    else if (next.name === 'details')
++      void savePendingGarment({ step: 'details', images: next.images, draft: nextDraft ?? draftRef.current }, key);
++  };
++
++  // Retoma la prenda a medias, si hay.
++  useEffect(() => {
++    let cancelled = false;
++    loadPendingGarment()
++      .then((pending) => {
++        if (cancelled || !pending) return;
++        if (pending.step === 'details') setDraft(pending.draft);
++        setStepState(stepFromPending(pending));
++        setRestored(true);
++      })
++      .catch((error) => console.error('[MIAUWFITS] no se pudo leer la prenda a medias', error))
++      .finally(() => !cancelled && setLoaded(true));
++    return () => {
++      cancelled = true;
++    };
++  }, []);
++
++  // Guarda lo que se va escribiendo en el formulario (medio segundo después de dejar de escribir).
++  useEffect(() => {
++    if (step.name !== 'details') return;
++    const images = step.images;
++    const t = setTimeout(() => void savePendingGarment({ step: 'details', images, draft }, key), 500);
++    return () => clearTimeout(t);
++  }, [draft, step, key]);
++
++  const startOver = async () => {
++    await clearPendingGarment();
++    setRestored(false);
++    setDraft(emptyDraft());
++    setErrors({});
++    setStepState({ name: 'photo' });
++  };
+ 
+   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+     const file = e.target.files?.[0];
+     e.target.value = '';
+     if (!file) return;
+     setInlineError(undefined);
++    setRestored(false);
++    void clearPendingGarment();
+     setStep({ name: 'working', message: 'Preparando la foto…' });
+     let original: EncodedImage;
+     try {
+       original = await prepareOriginal(file);
+     } catch (error) {
+-      setStep({ name: 'photo' });
++      setStepState({ name: 'photo' });
+       setInlineError(errorMessage(error));
+       return;
+     }
+@@ -86,7 +153,7 @@ export function AddGarmentPage() {
+       setStep({ name: 'review', images, original: original ?? images.display });
+     } catch (error) {
+       if (original) setStep({ name: 'failed', original, message: errorMessage(error) });
+-      else setStep({ name: 'photo' });
++      else setStepState({ name: 'photo' });
+     }
+   };
+ 
+@@ -101,9 +168,10 @@ export function AddGarmentPage() {
+   };
+ 
+   const accept = (images: PreparedImages) => {
+-    setDraft(draftFrom(images));
++    const fresh = draftFrom(images);
++    setDraft(fresh);
+     setErrors({});
+-    setStep({ name: 'details', images });
++    setStep({ name: 'details', images }, fresh);
+   };
+ 
+   const save = async () => {
+@@ -117,6 +185,7 @@ export function AddGarmentPage() {
+     setSaving(true);
+     try {
+       await createGarment(draft, step.images);
++      await clearPendingGarment();
+       void requestPersistentStorage();
+       navigate('/armario', { replace: true });
+     } catch (error) {
+@@ -143,7 +212,18 @@ export function AddGarmentPage() {
+       </div>
+ 
+       <div className="sub-page__body" style={{ marginTop: 14 }}>
+-        {step.name === 'photo' && <PhotoStep onPhoto={onPhoto} onUserCutout={(e) => onUserCutout(e)} error={inlineError} />}
++        {!loaded && <div className="garment-preview checker" aria-busy="true" />}
++
++        {restored && step.name !== 'photo' && (
++          <div className="notice pending-notice" role="status">
++            <span>Retomamos la prenda que estabas agregando.</span>
++            <button type="button" className="link-button" onClick={startOver}>
++              Empezar de nuevo
++            </button>
++          </div>
++        )}
++
++        {loaded && step.name === 'photo' && <PhotoStep onPhoto={onPhoto} onUserCutout={(e) => onUserCutout(e)} error={inlineError} />}
+ 
+         {step.name === 'working' && <WorkingStep message={step.message} progress={step.progress} />}
+ 
+@@ -152,7 +232,7 @@ export function AddGarmentPage() {
+             images={step.images}
+             onAccept={() => accept(step.images)}
+             onUserCutout={(e) => onUserCutout(e, step.original)}
+-            onRetake={() => setStep({ name: 'photo' })}
++            onRetake={startOver}
+           />
+         )}
+ 
+@@ -162,7 +242,7 @@ export function AddGarmentPage() {
+             original={step.original}
+             onUserCutout={(e) => onUserCutout(e, step.original)}
+             onWithout={() => applyWithoutCutout(step.original)}
+-            onRetake={() => setStep({ name: 'photo' })}
++            onRetake={startOver}
+           />
+         )}
+ 
+diff --git a/src/features/garment/GarmentDetailPage.tsx b/src/features/garment/GarmentDetailPage.tsx
+index 54a34bb..55fb579 100644
+--- a/src/features/garment/GarmentDetailPage.tsx
++++ b/src/features/garment/GarmentDetailPage.tsx
+@@ -1,7 +1,6 @@
+ import { useState } from 'react';
+ import { Link, useNavigate, useParams } from 'react-router';
+ import { colorName } from '../../domain/colors';
+-import { formatPrice } from '../../domain/models/garment';
+ import {
+   CATEGORIES,
+   CLIMATES,
+@@ -135,12 +134,6 @@ export function GarmentDetailPage() {
+               <dd>{garment.brand}</dd>
+             </>
+           )}
+-          {garment.price !== undefined && (
+-            <>
+-              <dt>Precio</dt>
+-              <dd>{formatPrice(garment.price)}</dd>
+-            </>
+-          )}
+           <dt>Uso</dt>
+           <dd>{usageText}</dd>
+           {usage.count > 0 && (
+diff --git a/src/features/garment/GarmentForm.tsx b/src/features/garment/GarmentForm.tsx
+index dedc1c3..620d3fa 100644
+--- a/src/features/garment/GarmentForm.tsx
++++ b/src/features/garment/GarmentForm.tsx
+@@ -132,7 +132,7 @@ export function GarmentForm({ draft, errors, onChange }: Props) {
+ 
+       <ChipGroup legend="Familia de color" options={COLOR_FAMILIES} value={draft.colorFamily} onChange={(v) => set('colorFamily', v)} />
+ 
+-      <div className="field-row">
++      <div className="field-row field-row--two">
+         <label className="text-field">
+           Talla
+           <input value={draft.size ?? ''} onChange={(e) => set('size', e.target.value)} placeholder="M" maxLength={10} />
+@@ -141,21 +141,7 @@ export function GarmentForm({ draft, errors, onChange }: Props) {
+           Marca
+           <input value={draft.brand ?? ''} onChange={(e) => set('brand', e.target.value)} placeholder="Opcional" maxLength={30} />
+         </label>
+-        <label className="text-field">
+-          Precio
+-          <input
+-            inputMode="numeric"
+-            value={draft.price ?? ''}
+-            onChange={(e) => {
+-              const digits = e.target.value.replace(/\D/g, '');
+-              set('price', digits ? Number(digits) : undefined);
+-            }}
+-            placeholder="$"
+-            aria-invalid={Boolean(errors.price)}
+-          />
+-        </label>
+       </div>
+-      {errors.price && <p className="field-error">{errors.price}</p>}
+     </div>
+   );
+ }
+diff --git a/src/features/stats/StatsPage.tsx b/src/features/stats/StatsPage.tsx
+index b44bd96..5552b56 100644
+--- a/src/features/stats/StatsPage.tsx
++++ b/src/features/stats/StatsPage.tsx
+@@ -1,6 +1,5 @@
+ import { useMemo } from 'react';
+ import { Link } from 'react-router';
+-import { formatPrice } from '../../domain/models/garment';
+ import { getStats, type GarmentUse, type Share } from '../../domain/stats';
+ import { localISODate } from '../../domain/usage';
+ import { listGarments } from '../../data/repositories/garments';
+@@ -70,7 +69,7 @@ export function StatsPage() {
+         <EmptyState
+           icon={<ChartIcon size={40} />}
+           title="Sin datos todavía"
+-          text="Agrega prendas y marca lo que usas: aquí verás las más y menos usadas, tus colores y cuánto rinde lo que compraste."
++          text="Agrega prendas y marca lo que usas: aquí verás las más y menos usadas y los colores de tu armario."
+         >
+           <Link to="/prenda/nueva" className="btn btn--primary">
+             Agregar una prenda
+@@ -80,8 +79,6 @@ export function StatsPage() {
+     );
+   }
+ 
+-  const { spend } = stats;
+-
+   return (
+     <>
+       {header}
+@@ -145,50 +142,6 @@ export function StatsPage() {
+         </div>
+       </section>
+ 
+-      <section className="section">
+-        <h2 className="section__title">Gasto</h2>
+-        {spend.pricedCount === 0 ? (
+-          <p className="notice">Agrega el precio en la ficha de tus prendas para ver cuánto has gastado y cuánto rinde cada una.</p>
+-        ) : (
+-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+-            <dl className="detail-list">
+-              <dt>Total</dt>
+-              <dd>
+-                {formatPrice(spend.total)}{' '}
+-                <span className="stat-row__detail">
+-                  ({spend.pricedCount} {spend.pricedCount === 1 ? 'prenda' : 'prendas'} con precio)
+-                </span>
+-              </dd>
+-              <dt>Por uso</dt>
+-              <dd>{spend.avgPerUse === null ? 'Aún sin usos registrados' : `${formatPrice(spend.avgPerUse)} en promedio`}</dd>
+-            </dl>
+-            {spend.best.length > 0 && (
+-              <div>
+-                <h3 className="stat-subtitle">Las que más rinden</h3>
+-                <ul className="stat-list">
+-                  {spend.best.map((c) => (
+-                    <li key={c.garment.id}>
+-                      <span>{c.garment.name}</span>
+-                      <span>{formatPrice(c.perUse)} por uso</span>
+-                    </li>
+-                  ))}
+-                </ul>
+-              </div>
+-            )}
+-            <div>
+-              <h3 className="stat-subtitle">Las que menos rinden</h3>
+-              <ul className="stat-list">
+-                {spend.worst.map((c) => (
+-                  <li key={c.garment.id}>
+-                    <span>{c.garment.name}</span>
+-                    <span>{c.uses === 0 ? `${formatPrice(c.price)} · sin usar` : `${formatPrice(c.perUse)} por uso`}</span>
+-                  </li>
+-                ))}
+-              </ul>
+-            </div>
+-          </div>
+-        )}
+-      </section>
+     </>
+   );
+ }
+diff --git a/src/ui/components.css b/src/ui/components.css
+index 4f82190..856085c 100644
+--- a/src/ui/components.css
++++ b/src/ui/components.css
+@@ -1233,3 +1233,27 @@
+ .account-actions .btn {
+   padding: 0 10px;
+ }
++
++.field-row--two {
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++}
++
++.pending-notice {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 10px;
++  margin-bottom: 12px;
++}
++
++.pending-notice--link {
++  margin: 12px 0 0;
++  min-height: 48px;
++  text-decoration: none;
++  color: inherit;
++}
++
++.pending-notice--link strong {
++  color: var(--color-on-primary-soft);
++  text-decoration: underline;
++}
+diff --git a/tests/e2e/borrador.spec.ts b/tests/e2e/borrador.spec.ts
+new file mode 100644
+index 0000000..fcdc4df
+--- /dev/null
++++ b/tests/e2e/borrador.spec.ts
+@@ -0,0 +1,70 @@
++import { expect, test } from '@playwright/test';
++import path from 'node:path';
++
++const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'polera-recortada.png');
++
++test.describe('Agregar prenda: no se pierde al salir', () => {
++  test.beforeEach(async ({ page }) => {
++    await page.addInitScript(() => {
++      localStorage.setItem('miauwfits.welcomed', '1');
++      localStorage.setItem('miauwfits.session', '2'); // Gaby
++    });
++  });
++
++  test('sin campo de precio', async ({ page }) => {
++    await page.goto('/prenda/nueva');
++    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
++    await page.getByRole('button', { name: 'Me gusta, continuar' }).click();
++    await expect(page.getByLabel('Talla')).toBeVisible();
++    await expect(page.getByLabel('Marca')).toBeVisible();
++    await expect(page.getByText('Precio')).toHaveCount(0);
++  });
++
++  test('sale al menú a mitad de camino, vuelve y termina', async ({ page }) => {
++    await page.goto('/prenda/nueva');
++    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
++    await page.getByRole('button', { name: 'Me gusta, continuar' }).click();
++    await page.getByLabel('Nombre').fill('Chaleco gris');
++    await page.getByRole('group', { name: /^Clima/ }).getByRole('button', { name: 'Frío', exact: true }).click();
++    await page.waitForTimeout(800); // deja que se guarde lo escrito
++
++    // Se va a otra pestaña, como al tocar el menú.
++    await page.getByRole('link', { name: 'Volver al armario' }).click();
++    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Outfits' }).click();
++    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Armario' }).click();
++    await page.getByRole('link', { name: /Tienes una prenda a medias/ }).click();
++
++    await expect(page.getByText('Retomamos la prenda que estabas agregando.')).toBeVisible();
++    await expect(page.getByText('Paso 3 de 3')).toBeVisible();
++    await expect(page.getByLabel('Nombre')).toHaveValue('Chaleco gris');
++    await expect(page.getByRole('group', { name: /^Clima/ }).getByRole('button', { name: 'Frío', exact: true })).toHaveAttribute(
++      'aria-pressed',
++      'true',
++    );
++
++    // También sobrevive a cerrar y abrir la app.
++    await page.reload();
++    await expect(page.getByLabel('Nombre')).toHaveValue('Chaleco gris');
++
++    await page.getByRole('group', { name: /^Ocasión/ }).getByRole('button', { name: 'Casual', exact: true }).click();
++    await page.getByRole('button', { name: 'Guardar prenda' }).click();
++    await expect(page.getByText('Chaleco gris')).toBeVisible();
++    await expect(page.getByRole('link', { name: /Tienes una prenda a medias/ })).toHaveCount(0);
++
++    await page.goto('/prenda/nueva');
++    await expect(page.getByText('Paso 1 de 3')).toBeVisible();
++  });
++
++  test('"Empezar de nuevo" descarta lo guardado', async ({ page }) => {
++    await page.goto('/prenda/nueva');
++    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
++    await expect(page.getByRole('button', { name: 'Me gusta, continuar' })).toBeVisible();
++    await page.goto('/armario');
++    await page.goto('/prenda/nueva');
++    await expect(page.getByText('Paso 2 de 3')).toBeVisible();
++    await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
++    await expect(page.getByText('Paso 1 de 3')).toBeVisible();
++    await page.goto('/armario');
++    await expect(page.getByRole('link', { name: /Tienes una prenda a medias/ })).toHaveCount(0);
++  });
++});
+diff --git a/tests/unit/closet.test.ts b/tests/unit/closet.test.ts
+index 4b88595..9ab9815 100644
+--- a/tests/unit/closet.test.ts
++++ b/tests/unit/closet.test.ts
+@@ -72,8 +72,4 @@ describe('validación de prenda', () => {
+     expect(clean.formality).toBe(5);
+   });
+ 
+-  it('rechaza precios no enteros', () => {
+-    const draft = { ...emptyDraft(), name: 'x', climates: ['hot' as const], occasions: ['casual' as const], price: 10.5 };
+-    expect(validateDraft(draft).price).toBeTruthy();
+-  });
+ });
+diff --git a/tests/unit/stats.test.ts b/tests/unit/stats.test.ts
+index fc3e433..0dcdd61 100644
+--- a/tests/unit/stats.test.ts
++++ b/tests/unit/stats.test.ts
+@@ -34,10 +34,10 @@ function g(partial: Partial<Garment> = {}): Garment {
+ const log = (date: string, ...garmentIds: number[]): WearLog => ({ id: 0, userId: 2, date, garmentIds });
+ 
+ describe('estadísticas', () => {
+-  const polera = g({ name: 'Polera', price: 10_000 });
+-  const jeans = g({ name: 'Jeans', category: 'bottom', primaryColor: '#3B4E7A', colorFamily: 'cool', price: 30_000 });
+-  const vestido = g({ name: 'Vestido', category: 'onepiece', primaryColor: '#FADADD', colorFamily: 'pastel', price: 50_000 });
+-  const vieja = g({ name: 'Archivada', archived: 1, price: 99_000 });
++  const polera = g({ name: 'Polera' });
++  const jeans = g({ name: 'Jeans', category: 'bottom', primaryColor: '#3B4E7A', colorFamily: 'cool' });
++  const vestido = g({ name: 'Vestido', category: 'onepiece', primaryColor: '#FADADD', colorFamily: 'pastel' });
++  const vieja = g({ name: 'Archivada', archived: 1 });
+   const logs = [log('2026-11-20', polera.id, jeans.id), log('2026-11-25', polera.id), log('2026-11-28', polera.id, jeans.id)];
+   const s = getStats([polera, jeans, vestido, vieja], logs, '2026-11-30');
+ 
+@@ -69,18 +69,10 @@ describe('estadísticas', () => {
+     expect(s.categories.map((c) => c.id)).toEqual(['top', 'bottom', 'onepiece']);
+   });
+ 
+-  it('gasto y costo por uso (sin contar archivadas)', () => {
+-    expect(s.spend.total).toBe(90_000);
+-    expect(s.spend.pricedCount).toBe(3);
+-    expect(s.spend.avgPerUse).toBe(18_000); // 90.000 / 5 usos
+-    expect(s.spend.best[0]).toMatchObject({ perUse: 3333, uses: 3 });
+-    expect(s.spend.worst[0].garment.name).toBe('Vestido'); // nunca usado: cuesta el precio completo
+-  });
+ 
+   it('armario vacío', () => {
+     const empty = getStats([], [], '2026-11-30');
+     expect(empty.activeCount).toBe(0);
+-    expect(empty.spend.avgPerUse).toBeNull();
+     expect(empty.families).toEqual([]);
+   });
+ });
+-- 
+2.43.0
+
+
+From 1ad1729937505158f0d2019dc0b624dc74bf9f13 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 01:40:05 -0300
+Subject: [PATCH 2/2] =?UTF-8?q?Dise=C3=B1o:=20cuadro=20de=20fondo=20con=20?=
+ =?UTF-8?q?los=20tonos=20del=20tema=20y=20animaciones?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Fondo abstracto recoloreado en rosado pastel y en gris oscuro, fijo detrás de todas las vistas (también offline).
+- Animaciones: toque de botones, chips, favoritos, pestañas, entrada de vistas, hojas inferiores y tarjetas.
+- Se apagan con "Reducir movimiento".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016Sd2nreXUT7WqGecJ5GWkc
+---
+ CLAUDE.md                            |   2 +
+ package-lock.json                    |   2 +-
+ package.json                         |   2 +-
+ public/backgrounds/fondo-gris.webp   | Bin 0 -> 8392 bytes
+ public/backgrounds/fondo-rosa.webp   | Bin 0 -> 13018 bytes
+ src/features/login/LoginPage.tsx     |   2 +-
+ src/features/welcome/WelcomePage.tsx |   2 +-
+ src/main.tsx                         |   1 +
+ src/ui/AppShell.tsx                  |   6 +-
+ src/ui/RequireUser.tsx               |   8 +-
+ src/ui/global.css                    |  17 +++
+ src/ui/motion.css                    | 216 +++++++++++++++++++++++++++
+ src/ui/theme/tokens.css              |   5 +
+ vite.config.ts                       |   2 +-
+ 14 files changed, 257 insertions(+), 8 deletions(-)
+ create mode 100644 public/backgrounds/fondo-gris.webp
+ create mode 100644 public/backgrounds/fondo-rosa.webp
+ create mode 100644 src/ui/motion.css
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 047b1e9..a7da6a7 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -61,6 +61,8 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
+   - Respaldo con fflate: `miauwfits.json` + `images/<id>.webp`. Formato en `src/domain/backup.ts` (`BACKUP_FORMAT = 1`). Importar **reemplaza** el armario del usuario con sesión y remapea todos los ids; sirve para pasar el armario a otra cuenta o teléfono. En iPhone se ofrece compartir ("Guardar en Archivos"); si no, descarga.
+   - Ajustes › Cuenta: cambiar contraseña (mín. 4 caracteres) y cerrar sesión.
+   - Play Store: `android/twa-manifest.json` (paquete `cl.miauwfits.app`), `android/assetlinks.template.json`, guía paso a paso en `docs/PUBLICAR-ANDROID.md`, política en `public/privacidad.html`. Falta lo que requiere a Martin: cuenta de Play (USD 25), keystore, subir el .aab y la huella en `public/.well-known/assetlinks.json`.
++- Fondo: cuadro abstracto aportado por Gaby, recoloreado a los tonos de cada tema (`public/backgrounds/fondo-rosa.webp` y `fondo-gris.webp`, ~10 KB c/u), en `body::before` fijo vía `--bg-art` de `tokens.css`. Si se cambia la paleta, regenerar las imágenes con el mismo método (k-means de manchas + tonos del tema).
++- Animaciones en `src/ui/motion.css` (botones, hojas, tarjetas, cambio de vista). Siempre `animation-fill-mode: backwards` y la vista entra solo con opacidad: un transform o una animación que queda aplicada vuelve al contenedor bloque contenedor/contexto de apilamiento y la barra de pestañas tapa las hojas. Respeta "Reducir movimiento".
+ - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
+ - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
+ - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.
+diff --git a/package-lock.json b/package-lock.json
+index 37956b1..eaae2f0 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "miauwfits",
+-  "version": "0.7.2",
++  "version": "0.8.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+diff --git a/package.json b/package.json
+index 3ecbfdd..1ba1a42 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "miauwfits",
+   "private": true,
+-  "version": "0.7.2",
++  "version": "0.8.0",
+   "type": "module",
+   "description": "Armario digital PWA para crear outfits",
+   "scripts": {
+diff --git a/public/backgrounds/fondo-gris.webp b/public/backgrounds/fondo-gris.webp
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e3cb3cd7b2acb68f0521c8ebb5b8e44a81a7738
+GIT binary patch
+literal 8392
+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
+z7LDo%0AQ=llgMvGf(5ERn-0{*3J$SmjdkJCkZfhOBv-)!xDG8nLG(>j(D8;J9HRcY
+zsyp~WZh`<Vw*^e%KCJ533W);@yhk5(lC8oWG@E6ce%g$0(+rc7a`?K2J`;Fn!H?oS
+I0002~562PC1ONa4
+
+literal 0
+HcmV?d00001
+
+diff --git a/public/backgrounds/fondo-rosa.webp b/public/backgrounds/fondo-rosa.webp
+new file mode 100644
+index 0000000000000000000000000000000000000000..18bf2db8892947be72cc85ad36d829b767662c11
+GIT binary patch
+literal 13018
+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
+MA4UC?BLRT_2dOeqO#lD@
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/features/login/LoginPage.tsx b/src/features/login/LoginPage.tsx
+index f7666dc..22967cd 100644
+--- a/src/features/login/LoginPage.tsx
++++ b/src/features/login/LoginPage.tsx
+@@ -45,7 +45,7 @@ export function LoginPage() {
+   };
+ 
+   return (
+-    <main className="welcome login">
++    <main className="welcome login view-enter">
+       <img className="welcome__logo login__logo" src="/icons/logo.svg" alt="" width={110} height={110} />
+       <h1 className="welcome__title">MIAUWFITS</h1>
+       <p className="welcome__lead">Ingresa para ver tu armario.</p>
+diff --git a/src/features/welcome/WelcomePage.tsx b/src/features/welcome/WelcomePage.tsx
+index e86ae9b..8bca0ed 100644
+--- a/src/features/welcome/WelcomePage.tsx
++++ b/src/features/welcome/WelcomePage.tsx
+@@ -70,7 +70,7 @@ export function WelcomePage() {
+   };
+ 
+   return (
+-    <main className="welcome">
++    <main className="welcome view-enter">
+       <img className="welcome__logo" src="/icons/logo.svg" alt="" width={140} height={140} />
+       <h1 className="welcome__title">MIAUWFITS</h1>
+       <p className="welcome__lead">Tu armario digital: guarda tu ropa, arma outfits y recibe ideas según el clima.</p>
+diff --git a/src/main.tsx b/src/main.tsx
+index bd0446a..43e946d 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -8,6 +8,7 @@ import '@fontsource/inter/latin-600.css';
+ import './ui/theme/tokens.css';
+ import './ui/global.css';
+ import './ui/components.css';
++import './ui/motion.css';
+ import { App } from './App';
+ import { initInstallCapture, isStandalone, requestPersistentStorage } from './pwa/install';
+ import { applyTheme, getTheme } from './ui/theme/theme';
+diff --git a/src/ui/AppShell.tsx b/src/ui/AppShell.tsx
+index 9c2b2a3..b22a2d7 100644
+--- a/src/ui/AppShell.tsx
++++ b/src/ui/AppShell.tsx
+@@ -1,13 +1,15 @@
+-import { Outlet } from 'react-router';
++import { Outlet, useLocation } from 'react-router';
+ import { AppHeader } from './AppHeader';
+ import { TabBar } from './TabBar';
+ 
+ /** Estructura de las 5 pestañas: encabezado con logo, contenido y barra inferior. */
+ export function AppShell() {
++  // La clave cambia con cada pestaña: el contenido entra animado y la barra de pestañas se queda quieta.
++  const { pathname } = useLocation();
+   return (
+     <div className="app-shell">
+       <AppHeader />
+-      <main className="app-main">
++      <main key={pathname} className="app-main view-enter">
+         <Outlet />
+       </main>
+       <TabBar />
+diff --git a/src/ui/RequireUser.tsx b/src/ui/RequireUser.tsx
+index e3311c7..bc95cfb 100644
+--- a/src/ui/RequireUser.tsx
++++ b/src/ui/RequireUser.tsx
+@@ -6,6 +6,8 @@ import { hasSeenWelcome } from '../pwa/install';
+ 
+ const UserContext = createContext<User | null>(null);
+ 
++const TAB_PATHS = new Set(['/', '/armario', '/outfits', '/semana', '/estadisticas']);
++
+ /** Usuario que ingresó. Solo se usa dentro de las rutas protegidas. */
+ export function useUser(): User {
+   const user = useContext(UserContext);
+@@ -25,9 +27,13 @@ export function RequireUser() {
+     return <Navigate to="/ingresar" replace state={{ from }} />;
+   }
+ 
++  // Pantallas con pestañas: las anima AppShell. Las demás (detalle, editor, Ajustes) entran animadas aquí.
++  const inTabs = TAB_PATHS.has(location.pathname);
+   return (
+     <UserContext.Provider value={user}>
+-      <Outlet />
++      <div key={inTabs ? 'tabs' : location.pathname} className={inTabs ? 'view-root' : 'view-root view-enter'}>
++        <Outlet />
++      </div>
+     </UserContext.Provider>
+   );
+ }
+diff --git a/src/ui/global.css b/src/ui/global.css
+index ce9bee0..a79c747 100644
+--- a/src/ui/global.css
++++ b/src/ui/global.css
+@@ -13,6 +13,8 @@ body,
+ body {
+   margin: 0;
+   background: var(--color-bg);
++  /* El cuadro va en una capa fija aparte (iPhone no soporta bien background-attachment: fixed). */
++  isolation: isolate;
+   color: var(--color-text);
+   font-family: var(--font-body);
+   font-size: 15px;
+@@ -22,6 +24,16 @@ body {
+   overscroll-behavior-y: none;
+ }
+ 
++/* Fondo: cuadro abstracto con los tonos del tema, fijo detrás de todas las vistas. */
++body::before {
++  content: '';
++  position: fixed;
++  inset: 0;
++  z-index: -1;
++  background: var(--color-bg) var(--bg-art) center / cover no-repeat;
++  pointer-events: none;
++}
++
+ h1,
+ h2,
+ h3 {
+@@ -396,3 +408,8 @@ a {
+   flex-direction: column;
+   gap: 10px;
+ }
++
++/* Contenedor de cada vista: ocupa todo el alto para que las pantallas sigan midiendo 100 %. */
++.view-root {
++  min-height: 100%;
++}
+diff --git a/src/ui/motion.css b/src/ui/motion.css
+new file mode 100644
+index 0000000..240b2af
+--- /dev/null
++++ b/src/ui/motion.css
+@@ -0,0 +1,216 @@
++/*
++ * Animaciones de MIAUWFITS: botones que responden al toque, cambios de vista y hojas inferiores.
++ * Todo queda apagado si el teléfono tiene activado "Reducir movimiento".
++ * Siempre con fill-mode "backwards": al terminar, la animación deja de aplicarse. Con "both" el contenedor de la
++ * vista quedaba como contexto de apilamiento y la barra de pestañas tapaba las hojas inferiores.
++ */
++
++:root {
++  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
++  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
++}
++
++/* Solo opacidad: un transform en el contenedor movería los elementos fijos (botón +, barra de acciones). */
++@keyframes view-in {
++  from {
++    opacity: 0;
++  }
++  to {
++    opacity: 1;
++  }
++}
++
++@keyframes fade-in {
++  from {
++    opacity: 0;
++  }
++  to {
++    opacity: 1;
++  }
++}
++
++@keyframes sheet-up {
++  from {
++    transform: translateY(100%);
++  }
++  to {
++    transform: none;
++  }
++}
++
++@keyframes rise {
++  from {
++    opacity: 0;
++    transform: translateY(12px) scale(0.98);
++  }
++  to {
++    opacity: 1;
++    transform: none;
++  }
++}
++
++@keyframes pop {
++  0% {
++    transform: scale(1);
++  }
++  45% {
++    transform: scale(1.08);
++  }
++  100% {
++    transform: scale(1);
++  }
++}
++
++@keyframes pill {
++  from {
++    transform: scaleX(0.5);
++    opacity: 0;
++  }
++  to {
++    transform: none;
++    opacity: 1;
++  }
++}
++
++@keyframes heart {
++  0% {
++    transform: scale(1);
++  }
++  35% {
++    transform: scale(1.3);
++  }
++  100% {
++    transform: scale(1);
++  }
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  /* ---- Botones y elementos tocables ---- */
++  .btn,
++  .icon-button,
++  .chip-toggle,
++  .fab,
++  .link-button,
++  .climate-option,
++  .weather-card,
++  .theme-option__preview,
++  .garment-card,
++  .outfit-card,
++  .piece-row,
++  .tray__item,
++  .tabbar__icon,
++  .tabbar__link,
++  .text-field input {
++    transition:
++      transform 0.16s var(--ease-out),
++      background-color 0.2s ease,
++      border-color 0.2s ease,
++      color 0.2s ease,
++      box-shadow 0.2s ease,
++      opacity 0.2s ease;
++  }
++
++  .btn:active:not(:disabled),
++  .icon-button:active,
++  .chip-toggle:active,
++  .fab:active,
++  .climate-option:active,
++  .weather-card:active,
++  .garment-card:active,
++  .outfit-card:active,
++  .piece-row:active,
++  .tray__item:active,
++  .tabbar__link:active .tabbar__icon {
++    transform: scale(0.96);
++  }
++
++  .link-button:active {
++    opacity: 0.6;
++  }
++
++  @media (hover: hover) {
++    .btn--primary:hover:not(:disabled) {
++      transform: translateY(-1px);
++      box-shadow: var(--shadow-press);
++    }
++
++    .btn--secondary:hover:not(:disabled),
++    .chip-toggle:hover,
++    .climate-option:hover,
++    .weather-card:hover {
++      border-color: var(--color-primary);
++    }
++
++    .garment-card:hover,
++    .outfit-card:hover,
++    .piece-row:hover {
++      transform: translateY(-2px);
++      box-shadow: var(--shadow-press);
++    }
++  }
++
++  .text-field input:focus {
++    border-color: var(--color-primary);
++    box-shadow: 0 0 0 3px var(--color-primary-soft);
++    outline: none;
++  }
++
++  /* Al elegir una opción, rebota un poco. */
++  .chip-toggle[aria-pressed='true'],
++  .climate-option[aria-pressed='true'],
++  .plan-day__actions .btn[aria-pressed='true'] {
++    animation: pop 0.28s var(--ease-out);
++  }
++
++  .outfit-card__fav svg,
++  .icon-button[aria-pressed='true'] svg {
++    animation: heart 0.35s var(--ease-spring);
++  }
++
++  .tabbar__link.active .tabbar__icon {
++    animation: pill 0.3s var(--ease-spring);
++  }
++
++  /* ---- Cambios de vista ---- */
++  .view-enter {
++    animation: view-in 0.26s ease-out backwards;
++  }
++
++  /* ---- Hojas inferiores ---- */
++  .sheet-backdrop {
++    animation: fade-in 0.2s ease backwards;
++  }
++
++  .sheet {
++    animation: sheet-up 0.34s var(--ease-out) backwards;
++  }
++
++  /* ---- Tarjetas que aparecen ---- */
++  .suggestion,
++  .plan-day,
++  .stat-tile,
++  .garment-card,
++  .outfit-card,
++  .empty-state,
++  .notice {
++    animation: rise 0.36s var(--ease-out) backwards;
++  }
++
++  /* Escalonado suave en listas */
++  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(2) {
++    animation-delay: 0.04s;
++  }
++  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(3) {
++    animation-delay: 0.08s;
++  }
++  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(4) {
++    animation-delay: 0.12s;
++  }
++  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(n + 5) {
++    animation-delay: 0.16s;
++  }
++
++  .collage__item img {
++    animation: fade-in 0.3s ease backwards;
++  }
++}
+diff --git a/src/ui/theme/tokens.css b/src/ui/theme/tokens.css
+index 48dac78..50f75f7 100644
+--- a/src/ui/theme/tokens.css
++++ b/src/ui/theme/tokens.css
+@@ -18,6 +18,9 @@
+   --color-border-soft: #f3d3dd;
+   --color-danger: #b0475f;
+   --shadow-float: 0 4px 12px rgb(74 31 51 / 0.18);
++  --shadow-press: 0 4px 14px rgb(74 31 51 / 0.16);
++  /* Cuadro de fondo recoloreado con los tonos del tema (public/backgrounds) */
++  --bg-art: url('/backgrounds/fondo-rosa.webp');
+ }
+ 
+ [data-theme='gris'] {
+@@ -37,6 +40,8 @@
+   --color-border-soft: #333333;
+   --color-danger: #cf6679;
+   --shadow-float: 0 4px 12px rgb(0 0 0 / 0.5);
++  --shadow-press: 0 4px 14px rgb(0 0 0 / 0.45);
++  --bg-art: url('/backgrounds/fondo-gris.webp');
+ }
+ 
+ :root {
+diff --git a/vite.config.ts b/vite.config.ts
+index 3c7a4ae..fdb4049 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -36,7 +36,7 @@ export default defineConfig({
+         ],
+       },
+       workbox: {
+-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
++        globPatterns: ['**/*.{js,css,html,png,svg,woff2,webp}'],
+         navigateFallback: '/index.html',
+         cleanupOutdatedCaches: true,
+         // El recortador de fondo trae archivos grandes; se permiten hasta 6 MB en la caché offline.
+-- 
+2.43.0
+

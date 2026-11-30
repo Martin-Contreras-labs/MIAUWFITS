@@ -1,0 +1,211 @@
+From dba6bcb58c31d1d65d507c9157a302a57eec73c5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 01:19:30 -0300
+Subject: [PATCH] =?UTF-8?q?Ingreso:=20funciona=20tambi=C3=A9n=20fuera=20de?=
+ =?UTF-8?q?=20https=20(servidor=20de=20desarrollo=20en=20la=20red)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- crypto.subtle no existe en http://192.168.x.x; se usa PBKDF2 de @noble/hashes como respaldo (mismo hash).
+- La pantalla de ingreso avisa si ocurre un error en vez de quedarse sin responder.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016Sd2nreXUT7WqGecJ5GWkc
+---
+ CLAUDE.md                        |  1 +
+ package-lock.json                | 17 +++++++++++++++--
+ package.json                     |  3 ++-
+ src/data/auth/password.ts        | 14 ++++++++++++++
+ src/features/login/LoginPage.tsx | 11 +++++++++++
+ tests/unit/users.test.ts         | 22 ++++++++++++++++++++++
+ 6 files changed, 65 insertions(+), 3 deletions(-)
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index ffd478e..508c453 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -47,6 +47,7 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
+   - Sesión = id en `localStorage` (`miauwfits.session`). `RequireUser` protege todas las rutas salvo `/bienvenida` e `/ingresar`. Cerrar sesión en Ajustes.
+   - Armarios separados (Dexie versión 3): `garments`, `images`, `outfits` y `wearLog` llevan `userId`; los repositorios filtran con `requireUserId()` de `src/data/session.ts`. Lo creado antes de los usuarios pasó a Gaby (id 2). Ajustes de sugerencias con prefijo `u<id>:` en `settings`; la ubicación y la caché del clima son del teléfono. El tema se recuerda por usuario (`miauwfits.theme.u<id>`).
+   - Es un candado de uso personal, no seguridad real: todo vive en el teléfono.
++  - `crypto.subtle` no existe en http no seguro (p. ej. `http://192.168.x.x:1573` desde el celular): `hashPassword` usa `@noble/hashes` (mismo PBKDF2) como respaldo. El ingreso muestra un aviso si algo falla.
+   - En los tests e2e la sesión se fija con `localStorage.setItem('miauwfits.session', '2')`.
+ - Fase 6 lista: plan semanal.
+   - Motor en `src/domain/engine/planWeek.ts`: días fijados primero; el resto no repite prenda principal en la semana (si no alcanza, la repite y marca `repeatedMain`) y respeta la ventana de días sin repetir.
+diff --git a/package-lock.json b/package-lock.json
+index 7bf271b..17f5288 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,16 +1,17 @@
+ {
+   "name": "miauwfits",
+-  "version": "0.7.0",
++  "version": "0.7.1",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "miauwfits",
+-      "version": "0.6.0",
++      "version": "0.7.0",
+       "dependencies": {
+         "@fontsource/inter": "^5.2.0",
+         "@fontsource/quicksand": "^5.2.0",
+         "@imgly/background-removal": "^1.5.0",
++        "@noble/hashes": "^1.8.0",
+         "dexie": "^4.0.11",
+         "fflate": "^0.8.3",
+         "react": "^19.2.0",
+@@ -2170,6 +2171,18 @@
+         "@jridgewell/sourcemap-codec": "^1.4.14"
+       }
+     },
++    "node_modules/@noble/hashes": {
++      "version": "1.8.0",
++      "resolved": "https://registry.npmjs.org/@noble/hashes/-/hashes-1.8.0.tgz",
++      "integrity": "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==",
++      "license": "MIT",
++      "engines": {
++        "node": "^14.21.3 || >=16"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
+     "node_modules/@playwright/test": {
+       "version": "1.65.1",
+       "resolved": "https://registry.npmjs.org/@playwright/test/-/test-1.65.1.tgz",
+diff --git a/package.json b/package.json
+index 519583a..97bb081 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "miauwfits",
+   "private": true,
+-  "version": "0.7.0",
++  "version": "0.7.1",
+   "type": "module",
+   "description": "Armario digital PWA para crear outfits",
+   "scripts": {
+@@ -16,6 +16,7 @@
+     "@fontsource/inter": "^5.2.0",
+     "@fontsource/quicksand": "^5.2.0",
+     "@imgly/background-removal": "^1.5.0",
++    "@noble/hashes": "^1.8.0",
+     "dexie": "^4.0.11",
+     "fflate": "^0.8.3",
+     "react": "^19.2.0",
+diff --git a/src/data/auth/password.ts b/src/data/auth/password.ts
+index 49c0b43..1be7173 100644
+--- a/src/data/auth/password.ts
++++ b/src/data/auth/password.ts
+@@ -1,10 +1,23 @@
++import { pbkdf2Async } from '@noble/hashes/pbkdf2';
++import { sha256 } from '@noble/hashes/sha2';
++
+ /** Iteraciones de PBKDF2-SHA256 (recomendación OWASP). En un teléfono tarda unos 200 ms. */
+ export const PBKDF2_ITERATIONS = 210_000;
+ 
+ const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+ const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+ 
++/**
++ * WebCrypto (crypto.subtle) solo existe en páginas seguras: https o localhost. Al abrir el servidor de desarrollo
++ * desde el celular (http://192.168.x.x) no está, así que se usa una implementación en JavaScript con el mismo resultado.
++ */
++const hasWebCrypto = () => typeof crypto !== 'undefined' && typeof crypto.subtle?.deriveBits === 'function';
++
+ export async function hashPassword(password: string, saltB64: string, iterations = PBKDF2_ITERATIONS): Promise<string> {
++  if (!hasWebCrypto()) {
++    const bytes = await pbkdf2Async(sha256, new TextEncoder().encode(password), fromBase64(saltB64), { c: iterations, dkLen: 32 });
++    return toBase64(bytes);
++  }
+   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+   const bits = await crypto.subtle.deriveBits(
+     { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(saltB64), iterations },
+@@ -15,6 +28,7 @@ export async function hashPassword(password: string, saltB64: string, iterations
+ }
+ 
+ export function newSalt(): string {
++  // getRandomValues sí existe fuera de https.
+   return toBase64(crypto.getRandomValues(new Uint8Array(16)));
+ }
+ 
+diff --git a/src/features/login/LoginPage.tsx b/src/features/login/LoginPage.tsx
+index dead744..f7666dc 100644
+--- a/src/features/login/LoginPage.tsx
++++ b/src/features/login/LoginPage.tsx
+@@ -13,6 +13,7 @@ export function LoginPage() {
+   const [password, setPassword] = useState('');
+   const [errors, setErrors] = useState<LoginErrors>({});
+   const [failed, setFailed] = useState(false);
++  const [unexpected, setUnexpected] = useState(false);
+   const [busy, setBusy] = useState(false);
+ 
+   const next = (location.state as { from?: string } | null)?.from ?? '/';
+@@ -23,6 +24,7 @@ export function LoginPage() {
+     const found = validateLogin(name, password);
+     setErrors(found);
+     setFailed(false);
++    setUnexpected(false);
+     if (Object.keys(found).length > 0 || busy) return;
+     setBusy(true);
+     try {
+@@ -34,6 +36,9 @@ export function LoginPage() {
+       }
+       startSession(user.id);
+       navigate(next, { replace: true });
++    } catch (error) {
++      console.error('[MIAUWFITS] no se pudo ingresar', error);
++      setUnexpected(true);
+     } finally {
+       setBusy(false);
+     }
+@@ -87,6 +92,12 @@ export function LoginPage() {
+           </p>
+         )}
+ 
++        {unexpected && (
++          <p className="notice notice--error" role="alert" style={{ margin: 0 }}>
++            No se pudo ingresar por un error de la app. Cierra y vuelve a abrir MIAUWFITS; si sigue, avísale a Martin.
++          </p>
++        )}
++
+         <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
+           {busy ? 'Ingresando…' : 'Ingresar'}
+         </button>
+diff --git a/tests/unit/users.test.ts b/tests/unit/users.test.ts
+index 98173b9..11035b3 100644
+--- a/tests/unit/users.test.ts
++++ b/tests/unit/users.test.ts
+@@ -44,3 +44,25 @@ describe('cambio de contraseña', () => {
+     expect(validatePasswordChange('12345', 'gatito', 'gatito')).toEqual({});
+   });
+ });
++
++describe('sin WebCrypto (http://192.168.x.x)', () => {
++  it('el respaldo en JavaScript da el mismo hash', async () => {
++    const { pbkdf2Async } = await import('@noble/hashes/pbkdf2');
++    const { sha256 } = await import('@noble/hashes/sha2');
++    const salt = Uint8Array.from(atob(GABY.salt), (c) => c.charCodeAt(0));
++    const bytes = await pbkdf2Async(sha256, new TextEncoder().encode('12345'), salt, { c: GABY.iterations, dkLen: 32 });
++    expect(btoa(String.fromCharCode(...bytes))).toBe(GABY.passwordHash);
++  });
++
++  it('hashPassword usa el respaldo cuando crypto.subtle no existe', async () => {
++    const original = Object.getOwnPropertyDescriptor(globalThis.crypto, 'subtle');
++    Object.defineProperty(globalThis.crypto, 'subtle', { value: undefined, configurable: true });
++    try {
++      expect(await verifyPassword('12345', MARTIN)).toBe(true);
++      expect(await verifyPassword('nop', MARTIN)).toBe(false);
++    } finally {
++      if (original) Object.defineProperty(globalThis.crypto, 'subtle', original);
++      else delete (globalThis.crypto as { subtle?: unknown }).subtle;
++    }
++  });
++});
+-- 
+2.43.0
+

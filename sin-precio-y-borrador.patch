@@ -1,0 +1,789 @@
+From 81bff4fc2dddb144fbfe066495770fce3feb6487 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 01:27:27 -0300
+Subject: [PATCH] Sin precio y "Nueva prenda" no se pierde al salir
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Se quita el precio del formulario, la ficha y Estadísticas (sección Gasto).
+- Nueva prenda guarda cada paso (fotos y formulario) por usuario y lo retoma al volver, incluso tras cerrar la app.
+- Armario avisa "Tienes una prenda a medias"; "Empezar de nuevo" lo descarta.
+- Test e2e: salir al menú, volver, recargar y terminar.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016Sd2nreXUT7WqGecJ5GWkc
+---
+ CLAUDE.md                                  |  4 +-
+ docs/ARCHITECTURE.md                       | 10 +--
+ package-lock.json                          |  2 +-
+ package.json                               |  2 +-
+ src/data/repositories/garmentDraft.ts      | 30 +++++++
+ src/data/repositories/settings.ts          |  2 +-
+ src/domain/models/garment.ts               | 11 +--
+ src/domain/stats.ts                        | 32 +------
+ src/features/closet/ClosetPage.tsx         |  9 ++
+ src/features/garment/AddGarmentPage.tsx    | 98 ++++++++++++++++++++--
+ src/features/garment/GarmentDetailPage.tsx |  7 --
+ src/features/garment/GarmentForm.tsx       | 16 +---
+ src/features/stats/StatsPage.tsx           | 49 +----------
+ src/ui/components.css                      | 24 ++++++
+ tests/e2e/borrador.spec.ts                 | 70 ++++++++++++++++
+ tests/unit/closet.test.ts                  |  4 -
+ tests/unit/stats.test.ts                   | 16 +---
+ 17 files changed, 242 insertions(+), 144 deletions(-)
+ create mode 100644 src/data/repositories/garmentDraft.ts
+ create mode 100644 tests/e2e/borrador.spec.ts
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 508c453..047b1e9 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -55,7 +55,9 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
+   - La pantalla completa sola los días vacíos o con prendas archivadas. "Regenerar semana" no toca los fijados; "Cambiar" ajusta ocasión y clima de un día.
+   - En Hoy, el outfit planificado para hoy aparece primero ("De tu plan") y lo planificado para los próximos días cuenta para no repetir.
+ - Fase 7 (código) lista: estadísticas, respaldo .zip y cuenta.
+-  - Estadísticas en `src/domain/stats.ts` (más y menos usadas, familias y colores, categorías, gasto y costo por uso). Solo prendas no archivadas.
++  - Estadísticas en `src/domain/stats.ts` (más y menos usadas, familias y colores, categorías). Solo prendas no archivadas.
++- Sin precio (pedido de Gaby): se quitó del formulario, la ficha y Estadísticas. `Garment.price` queda opcional solo por datos antiguos.
++- "Nueva prenda" guarda cada paso (fotos y formulario) en `settings` (`u<id>:garment.pending`, ver `src/data/repositories/garmentDraft.ts`). Si Gaby sale al menú, cambia de app o se cierra, la retoma; el Armario muestra "Tienes una prenda a medias". Se borra al guardar o con "Empezar de nuevo".
+   - Respaldo con fflate: `miauwfits.json` + `images/<id>.webp`. Formato en `src/domain/backup.ts` (`BACKUP_FORMAT = 1`). Importar **reemplaza** el armario del usuario con sesión y remapea todos los ids; sirve para pasar el armario a otra cuenta o teléfono. En iPhone se ofrece compartir ("Guardar en Archivos"); si no, descarga.
+   - Ajustes › Cuenta: cambiar contraseña (mín. 4 caracteres) y cerrar sesión.
+   - Play Store: `android/twa-manifest.json` (paquete `cl.miauwfits.app`), `android/assetlinks.template.json`, guía paso a paso en `docs/PUBLICAR-ANDROID.md`, política en `public/privacidad.html`. Falta lo que requiere a Martin: cuenta de Play (USD 25), keystore, subir el .aab y la huella en `public/.well-known/assetlinks.json`.
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index aa5141b..0251a3a 100644
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -48,7 +48,7 @@ Cuatro objetos: **prenda**, **outfit** (collage de prendas), **plan semanal** y
+ | Paleta de colores | Color principal + secundario detectados de la foto; familia: neutro, cálido, frío, pastel, tierra | Combinaciones armónicas |
+ | Estampado | Liso, estampado | Máximo una pieza estampada por outfit |
+ | Frecuencia de uso | Calculada: veces usada, último uso, días sin usar | Rotar prendas y no repetir |
+-| Datos de compra | Talla, marca, precio (opcionales) | Ficha de la prenda y estadísticas |
++| Datos de compra | Talla y marca (opcionales) | Ficha de la prenda |
+ 
+ **Unisex:** no se clasifica por género; las categorías son por función de la prenda y los estilos por estética.
+ 
+@@ -63,7 +63,7 @@ Funciones v1:
+ - [ ] No repetir un outfit hasta pasados 5 días (ajustable entre 4 y 5)
+ - [ ] Planificación semanal: un outfit por día con el pronóstico de 7 días, editable
+ - [ ] Marcar "Lo usé hoy" y calendario de uso
+-- [ ] Favoritos y estadísticas (más y menos usadas, colores del armario, gasto por prenda)
++- [ ] Favoritos y estadísticas (más y menos usadas, colores del armario)
+ - [ ] Tema Rosado pastel por defecto y Gris oscuro opcional
+ - [ ] Exportar e importar respaldo (.zip)
+ 
+@@ -182,9 +182,9 @@ Barra inferior con 5 pestañas; diseño pensado primero para iPhone (zonas segur
+ | Armario | `/armario` | Pestaña 2 | Grilla por categoría, búsqueda y filtros |
+ | Outfits | `/outfits` | Pestaña 3 | Collages guardados y favoritos |
+ | Semana | `/semana` | Pestaña 4 | Próximos 7 días (hoy + 6, lo que cubre el pronóstico) con clima; regenerar, fijar, otra idea o cambiar ocasión y clima por día |
+-| Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, gasto |
++| Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, categorías |
+ | Agregar prenda | `/prenda/nueva` | Botón + en Armario | Foto → recorte automático → aceptar o subir recorte propio → etiquetas |
+-| Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, precio, veces usada |
++| Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, veces usada |
+ | Editor de collage | `/outfit/:id/editar` | Outfits o "Guardar" en sugerencia | Lienzo con prendas arrastrables y bandeja inferior |
+ | Clima manual | Hoja inferior | Sin internet o al tocar el clima | Calor, Templado, Frío |
+ | Ajustes | `/ajustes` | Ícono superior | Tema, días sin repetir, ubicación, respaldo |
+@@ -242,7 +242,7 @@ MIAUWFITS/
+ | 8 | Volumen | Mucha ropa: miniaturas, WebP y lista virtualizada |
+ | 9 | Recorte | Automático; si no gusta, la usuaria sube su propia imagen recortada |
+ | 10 | Etiquetas | Listas fijas; solo Martin agrega valores en el código |
+-| 11 | Datos extra | Talla, marca y precio; sin lugar de compra |
++| 11 | Datos extra | Talla y marca (opcionales). El precio se quitó: no aportaba como filtro |
+ | 12 | Outfit | Collage libre |
+ | 13 | Repetición | No repetir en 4–5 días (5 por defecto) |
+ | 14 | Planificación | Plan semanal incluido |
+diff --git a/package-lock.json b/package-lock.json
+index 17f5288..37956b1 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "miauwfits",
+-  "version": "0.7.1",
++  "version": "0.7.2",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+diff --git a/package.json b/package.json
+index 97bb081..3ecbfdd 100644
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "miauwfits",
+   "private": true,
+-  "version": "0.7.1",
++  "version": "0.7.2",
+   "type": "module",
+   "description": "Armario digital PWA para crear outfits",
+   "scripts": {
+diff --git a/src/data/repositories/garmentDraft.ts b/src/data/repositories/garmentDraft.ts
+new file mode 100644
+index 0000000..60a2836
+--- /dev/null
++++ b/src/data/repositories/garmentDraft.ts
+@@ -0,0 +1,30 @@
++import type { GarmentDraft } from '../../domain/models/garment';
++import type { EncodedImage } from '../imaging/image';
++import type { PreparedImages } from '../imaging/garmentImages';
++import { getSetting, mine, setSetting } from './settings';
++
++/**
++ * Prenda a medio agregar. Se guarda en el teléfono en cada paso, así que si Gaby sale de la pantalla
++ * (toca el menú, cambia de app o el iPhone cierra la app) la retoma donde quedó.
++ */
++export type PendingGarment =
++  | { step: 'review'; images: PreparedImages; original: EncodedImage; savedAt: number }
++  | { step: 'failed'; original: EncodedImage; message: string; savedAt: number }
++  | { step: 'details'; images: PreparedImages; draft: GarmentDraft; savedAt: number };
++
++const KEY = 'garment.pending';
++
++export const loadPendingGarment = () => getSetting<PendingGarment | null>(mine(KEY), null);
++
++type WithoutTime<T> = T extends unknown ? Omit<T, 'savedAt'> : never;
++
++export async function savePendingGarment(pending: WithoutTime<PendingGarment>, userKey = mine(KEY)): Promise<void> {
++  await setSetting(userKey, { ...pending, savedAt: Date.now() });
++}
++
++export async function clearPendingGarment(): Promise<void> {
++  await setSetting(mine(KEY), null);
++}
++
++/** Clave del usuario actual; se fija al empezar para no guardar en otra cuenta si cambia la sesión a mitad del recorte. */
++export const pendingKey = () => mine(KEY);
+diff --git a/src/data/repositories/settings.ts b/src/data/repositories/settings.ts
+index 191e3e2..3a9e771 100644
+--- a/src/data/repositories/settings.ts
++++ b/src/data/repositories/settings.ts
+@@ -14,7 +14,7 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
+ }
+ 
+ /** Clave de un ajuste propio de cada usuario (las demás, como la ubicación, son del teléfono). */
+-const mine = (key: string) => `u${requireUserId()}:${key}`;
++export const mine = (key: string) => `u${requireUserId()}:${key}`;
+ 
+ export const KEYS = {
+   noRepeatDays: 'suggest.noRepeatDays',
+diff --git a/src/domain/models/garment.ts b/src/domain/models/garment.ts
+index 1c2d988..7b54db1 100644
+--- a/src/domain/models/garment.ts
++++ b/src/domain/models/garment.ts
+@@ -22,7 +22,7 @@ export type Garment = {
+   colorFamily: ColorFamily;
+   size?: string;
+   brand?: string;
+-  /** Pesos chilenos, entero */
++  /** Ya no se pide (se quitó del formulario). Se conserva solo para no romper datos antiguos. */
+   price?: number;
+   /** Imagen que se muestra (recorte automático o recorte subido) */
+   imageId: number;
+@@ -55,7 +55,7 @@ export function emptyDraft(category: Category = 'top'): GarmentDraft {
+   };
+ }
+ 
+-export type DraftErrors = Partial<Record<'name' | 'climates' | 'occasions' | 'seasons' | 'price', string>>;
++export type DraftErrors = Partial<Record<'name' | 'climates' | 'occasions' | 'seasons', string>>;
+ 
+ export function validateDraft(draft: GarmentDraft): DraftErrors {
+   const errors: DraftErrors = {};
+@@ -64,9 +64,6 @@ export function validateDraft(draft: GarmentDraft): DraftErrors {
+   if (draft.climates.length === 0) errors.climates = 'Elige al menos un clima.';
+   if (draft.occasions.length === 0) errors.occasions = 'Elige al menos una ocasión.';
+   if (draft.seasons.length === 0) errors.seasons = 'Elige al menos una temporada.';
+-  if (draft.price !== undefined && (!Number.isInteger(draft.price) || draft.price < 0)) {
+-    errors.price = 'El precio debe ser un número entero.';
+-  }
+   return errors;
+ }
+ 
+@@ -87,7 +84,3 @@ function clamp(n: number, min: number, max: number): number {
+   return Math.min(max, Math.max(min, n));
+ }
+ 
+-const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+-export function formatPrice(price: number): string {
+-  return clp.format(price);
+-}
+diff --git a/src/domain/stats.ts b/src/domain/stats.ts
+index fe2d078..c07d654 100644
+--- a/src/domain/stats.ts
++++ b/src/domain/stats.ts
+@@ -7,7 +7,6 @@ import { daysBetween, usageByGarment, usageOf } from './usage';
+ export type GarmentUse = { garment: Garment; count: number; lastDate: string | null; daysSince: number | null };
+ export type Share<T> = { id: T; label: string; count: number; pct: number };
+ export type ColorCount = { name: string; hex: string; count: number };
+-export type CostPerUse = { garment: Garment; price: number; uses: number; perUse: number };
+ 
+ export type Stats = {
+   activeCount: number;
+@@ -20,21 +19,11 @@ export type Stats = {
+   families: Share<ColorFamily>[];
+   colors: ColorCount[];
+   categories: Share<Category>[];
+-  spend: {
+-    total: number;
+-    pricedCount: number;
+-    /** Gasto total ÷ usos totales de las prendas con precio; null sin usos */
+-    avgPerUse: number | null;
+-    /** Las que más "rinden" (menor costo por uso, con al menos un uso) */
+-    best: CostPerUse[];
+-    /** Las que menos rinden (mayor costo por uso; sin usos cuenta el precio completo) */
+-    worst: CostPerUse[];
+-  };
+ };
+ 
+ const pct = (n: number, total: number) => (total === 0 ? 0 : Math.round((n / total) * 100));
+ 
+-/** Estadísticas del armario a partir de las prendas y el registro de uso. Solo cuenta prendas no archivadas. */
++/** Estadísticas del armario (sin precios: se quitaron de la app) a partir de las prendas y el registro de uso. Solo cuenta prendas no archivadas. */
+ export function getStats(garments: Garment[], logs: WearLog[], today: string, top = 5): Stats {
+   const active = garments.filter((g) => g.archived === 0);
+   const usage = usageByGarment(logs);
+@@ -87,15 +76,6 @@ export function getStats(garments: Garment[], logs: WearLog[], today: string, to
+     return { id, label, count, pct: pct(count, active.length) };
+   }).filter((c) => c.count > 0);
+ 
+-  const priced = uses.filter((u) => typeof u.garment.price === 'number' && u.garment.price > 0);
+-  const total = priced.reduce((s, u) => s + u.garment.price!, 0);
+-  const totalUses = priced.reduce((s, u) => s + u.count, 0);
+-  const cpu: CostPerUse[] = priced.map((u) => ({
+-    garment: u.garment,
+-    price: u.garment.price!,
+-    uses: u.count,
+-    perUse: Math.round(u.garment.price! / Math.max(1, u.count)),
+-  }));
+ 
+   return {
+     activeCount: active.length,
+@@ -107,15 +87,5 @@ export function getStats(garments: Garment[], logs: WearLog[], today: string, to
+     families,
+     colors,
+     categories,
+-    spend: {
+-      total,
+-      pricedCount: priced.length,
+-      avgPerUse: totalUses > 0 ? Math.round(total / totalUses) : null,
+-      best: cpu
+-        .filter((c) => c.uses > 0)
+-        .sort((a, b) => a.perUse - b.perUse)
+-        .slice(0, 3),
+-      worst: [...cpu].sort((a, b) => b.perUse - a.perUse || a.uses - b.uses).slice(0, 3),
+-    },
+   };
+ }
+diff --git a/src/features/closet/ClosetPage.tsx b/src/features/closet/ClosetPage.tsx
+index 53e2ef2..3940774 100644
+--- a/src/features/closet/ClosetPage.tsx
++++ b/src/features/closet/ClosetPage.tsx
+@@ -4,6 +4,7 @@ import { NO_FILTERS, countActiveFilters, filterGarments, type ClosetFilters } fr
+ import { CATEGORIES, CLIMATES, COLOR_FAMILIES, OCCASIONS, SEASONS, STYLES, labelOf, type Category } from '../../domain/models/tags';
+ import { listGarments } from '../../data/repositories/garments';
+ import { listWearLogs } from '../../data/repositories/wear';
++import { loadPendingGarment } from '../../data/repositories/garmentDraft';
+ import { localISODate, usageByGarment, usageLabel, usageOf } from '../../domain/usage';
+ import { useLiveQuery } from '../../data/useLiveQuery';
+ import { ChipGroup } from '../../ui/ChipGroup';
+@@ -52,6 +53,7 @@ export function ClosetPage() {
+   const total = useMemo(() => (garments ?? []).filter((g) => !g.archived).length, [garments]);
+   const countFor = useCallback((f: ClosetFilters) => filterGarments(garments ?? [], f, query).length, [garments, query]);
+   const closeSheet = useCallback(() => setSheetOpen(false), []);
++  const pending = useLiveQuery(loadPendingGarment, []);
+   const activeCount = countActiveFilters(filters);
+ 
+   return (
+@@ -61,6 +63,13 @@ export function ClosetPage() {
+         <span className="page-subtitle">{total === 1 ? '1 prenda' : `${total} prendas`}</span>
+       </div>
+ 
++      {pending && (
++        <Link to="/prenda/nueva" className="notice pending-notice pending-notice--link">
++          <span>Tienes una prenda a medias.</span>
++          <strong>Continuar</strong>
++        </Link>
++      )}
++
+       {garments !== undefined && total === 0 ? (
+         <EmptyState
+           icon={<HangerIcon size={40} />}
+diff --git a/src/features/garment/AddGarmentPage.tsx b/src/features/garment/AddGarmentPage.tsx
+index d8d510e..3408e77 100644
+--- a/src/features/garment/AddGarmentPage.tsx
++++ b/src/features/garment/AddGarmentPage.tsx
+@@ -1,8 +1,15 @@
+-import { useState, type ChangeEvent, type ReactNode } from 'react';
++import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+ import { Link, useNavigate } from 'react-router';
+ import { colorName } from '../../domain/colors';
+ import { emptyDraft, validateDraft, type DraftErrors, type GarmentDraft } from '../../domain/models/garment';
+ import { createGarment } from '../../data/repositories/garments';
++import {
++  clearPendingGarment,
++  loadPendingGarment,
++  pendingKey,
++  savePendingGarment,
++  type PendingGarment,
++} from '../../data/repositories/garmentDraft';
+ import type { EncodedImage } from '../../data/imaging/image';
+ import {
+   prepareAutoCutout,
+@@ -38,25 +45,85 @@ function errorMessage(error: unknown): string {
+   return error instanceof Error ? error.message : 'Algo salió mal.';
+ }
+ 
++/** Paso guardado → paso de la pantalla. */
++function stepFromPending(p: PendingGarment): Step {
++  if (p.step === 'review') return { name: 'review', images: p.images, original: p.original };
++  if (p.step === 'failed') return { name: 'failed', original: p.original, message: p.message };
++  return { name: 'details', images: p.images };
++}
++
+ export function AddGarmentPage() {
+   const navigate = useNavigate();
+-  const [step, setStep] = useState<Step>({ name: 'photo' });
++  const [step, setStepState] = useState<Step>({ name: 'photo' });
+   const [draft, setDraft] = useState<GarmentDraft>(emptyDraft());
+   const [errors, setErrors] = useState<DraftErrors>({});
+   const [saving, setSaving] = useState(false);
+   const [inlineError, setInlineError] = useState<string>();
++  const [loaded, setLoaded] = useState(false);
++  const [restored, setRestored] = useState(false);
++  // La clave se fija al abrir: si el recorte termina con la pantalla cerrada, se guarda igual en la cuenta correcta.
++  const key = useRef(pendingKey()).current;
++  const draftRef = useRef(draft);
++  draftRef.current = draft;
++
++  /**
++   * Cambia de paso y lo guarda en el teléfono. Se llama también cuando la pantalla ya se cerró
++   * (por ejemplo, si el recorte termina después de que Gaby tocó el menú): así nada se pierde.
++   */
++  const setStep = (next: Step, nextDraft?: GarmentDraft) => {
++    setStepState(next);
++    if (next.name === 'review') void savePendingGarment({ step: 'review', images: next.images, original: next.original }, key);
++    else if (next.name === 'failed') void savePendingGarment({ step: 'failed', original: next.original, message: next.message }, key);
++    else if (next.name === 'details')
++      void savePendingGarment({ step: 'details', images: next.images, draft: nextDraft ?? draftRef.current }, key);
++  };
++
++  // Retoma la prenda a medias, si hay.
++  useEffect(() => {
++    let cancelled = false;
++    loadPendingGarment()
++      .then((pending) => {
++        if (cancelled || !pending) return;
++        if (pending.step === 'details') setDraft(pending.draft);
++        setStepState(stepFromPending(pending));
++        setRestored(true);
++      })
++      .catch((error) => console.error('[MIAUWFITS] no se pudo leer la prenda a medias', error))
++      .finally(() => !cancelled && setLoaded(true));
++    return () => {
++      cancelled = true;
++    };
++  }, []);
++
++  // Guarda lo que se va escribiendo en el formulario (medio segundo después de dejar de escribir).
++  useEffect(() => {
++    if (step.name !== 'details') return;
++    const images = step.images;
++    const t = setTimeout(() => void savePendingGarment({ step: 'details', images, draft }, key), 500);
++    return () => clearTimeout(t);
++  }, [draft, step, key]);
++
++  const startOver = async () => {
++    await clearPendingGarment();
++    setRestored(false);
++    setDraft(emptyDraft());
++    setErrors({});
++    setStepState({ name: 'photo' });
++  };
+ 
+   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+     const file = e.target.files?.[0];
+     e.target.value = '';
+     if (!file) return;
+     setInlineError(undefined);
++    setRestored(false);
++    void clearPendingGarment();
+     setStep({ name: 'working', message: 'Preparando la foto…' });
+     let original: EncodedImage;
+     try {
+       original = await prepareOriginal(file);
+     } catch (error) {
+-      setStep({ name: 'photo' });
++      setStepState({ name: 'photo' });
+       setInlineError(errorMessage(error));
+       return;
+     }
+@@ -86,7 +153,7 @@ export function AddGarmentPage() {
+       setStep({ name: 'review', images, original: original ?? images.display });
+     } catch (error) {
+       if (original) setStep({ name: 'failed', original, message: errorMessage(error) });
+-      else setStep({ name: 'photo' });
++      else setStepState({ name: 'photo' });
+     }
+   };
+ 
+@@ -101,9 +168,10 @@ export function AddGarmentPage() {
+   };
+ 
+   const accept = (images: PreparedImages) => {
+-    setDraft(draftFrom(images));
++    const fresh = draftFrom(images);
++    setDraft(fresh);
+     setErrors({});
+-    setStep({ name: 'details', images });
++    setStep({ name: 'details', images }, fresh);
+   };
+ 
+   const save = async () => {
+@@ -117,6 +185,7 @@ export function AddGarmentPage() {
+     setSaving(true);
+     try {
+       await createGarment(draft, step.images);
++      await clearPendingGarment();
+       void requestPersistentStorage();
+       navigate('/armario', { replace: true });
+     } catch (error) {
+@@ -143,7 +212,18 @@ export function AddGarmentPage() {
+       </div>
+ 
+       <div className="sub-page__body" style={{ marginTop: 14 }}>
+-        {step.name === 'photo' && <PhotoStep onPhoto={onPhoto} onUserCutout={(e) => onUserCutout(e)} error={inlineError} />}
++        {!loaded && <div className="garment-preview checker" aria-busy="true" />}
++
++        {restored && step.name !== 'photo' && (
++          <div className="notice pending-notice" role="status">
++            <span>Retomamos la prenda que estabas agregando.</span>
++            <button type="button" className="link-button" onClick={startOver}>
++              Empezar de nuevo
++            </button>
++          </div>
++        )}
++
++        {loaded && step.name === 'photo' && <PhotoStep onPhoto={onPhoto} onUserCutout={(e) => onUserCutout(e)} error={inlineError} />}
+ 
+         {step.name === 'working' && <WorkingStep message={step.message} progress={step.progress} />}
+ 
+@@ -152,7 +232,7 @@ export function AddGarmentPage() {
+             images={step.images}
+             onAccept={() => accept(step.images)}
+             onUserCutout={(e) => onUserCutout(e, step.original)}
+-            onRetake={() => setStep({ name: 'photo' })}
++            onRetake={startOver}
+           />
+         )}
+ 
+@@ -162,7 +242,7 @@ export function AddGarmentPage() {
+             original={step.original}
+             onUserCutout={(e) => onUserCutout(e, step.original)}
+             onWithout={() => applyWithoutCutout(step.original)}
+-            onRetake={() => setStep({ name: 'photo' })}
++            onRetake={startOver}
+           />
+         )}
+ 
+diff --git a/src/features/garment/GarmentDetailPage.tsx b/src/features/garment/GarmentDetailPage.tsx
+index 54a34bb..55fb579 100644
+--- a/src/features/garment/GarmentDetailPage.tsx
++++ b/src/features/garment/GarmentDetailPage.tsx
+@@ -1,7 +1,6 @@
+ import { useState } from 'react';
+ import { Link, useNavigate, useParams } from 'react-router';
+ import { colorName } from '../../domain/colors';
+-import { formatPrice } from '../../domain/models/garment';
+ import {
+   CATEGORIES,
+   CLIMATES,
+@@ -135,12 +134,6 @@ export function GarmentDetailPage() {
+               <dd>{garment.brand}</dd>
+             </>
+           )}
+-          {garment.price !== undefined && (
+-            <>
+-              <dt>Precio</dt>
+-              <dd>{formatPrice(garment.price)}</dd>
+-            </>
+-          )}
+           <dt>Uso</dt>
+           <dd>{usageText}</dd>
+           {usage.count > 0 && (
+diff --git a/src/features/garment/GarmentForm.tsx b/src/features/garment/GarmentForm.tsx
+index dedc1c3..620d3fa 100644
+--- a/src/features/garment/GarmentForm.tsx
++++ b/src/features/garment/GarmentForm.tsx
+@@ -132,7 +132,7 @@ export function GarmentForm({ draft, errors, onChange }: Props) {
+ 
+       <ChipGroup legend="Familia de color" options={COLOR_FAMILIES} value={draft.colorFamily} onChange={(v) => set('colorFamily', v)} />
+ 
+-      <div className="field-row">
++      <div className="field-row field-row--two">
+         <label className="text-field">
+           Talla
+           <input value={draft.size ?? ''} onChange={(e) => set('size', e.target.value)} placeholder="M" maxLength={10} />
+@@ -141,21 +141,7 @@ export function GarmentForm({ draft, errors, onChange }: Props) {
+           Marca
+           <input value={draft.brand ?? ''} onChange={(e) => set('brand', e.target.value)} placeholder="Opcional" maxLength={30} />
+         </label>
+-        <label className="text-field">
+-          Precio
+-          <input
+-            inputMode="numeric"
+-            value={draft.price ?? ''}
+-            onChange={(e) => {
+-              const digits = e.target.value.replace(/\D/g, '');
+-              set('price', digits ? Number(digits) : undefined);
+-            }}
+-            placeholder="$"
+-            aria-invalid={Boolean(errors.price)}
+-          />
+-        </label>
+       </div>
+-      {errors.price && <p className="field-error">{errors.price}</p>}
+     </div>
+   );
+ }
+diff --git a/src/features/stats/StatsPage.tsx b/src/features/stats/StatsPage.tsx
+index b44bd96..5552b56 100644
+--- a/src/features/stats/StatsPage.tsx
++++ b/src/features/stats/StatsPage.tsx
+@@ -1,6 +1,5 @@
+ import { useMemo } from 'react';
+ import { Link } from 'react-router';
+-import { formatPrice } from '../../domain/models/garment';
+ import { getStats, type GarmentUse, type Share } from '../../domain/stats';
+ import { localISODate } from '../../domain/usage';
+ import { listGarments } from '../../data/repositories/garments';
+@@ -70,7 +69,7 @@ export function StatsPage() {
+         <EmptyState
+           icon={<ChartIcon size={40} />}
+           title="Sin datos todavía"
+-          text="Agrega prendas y marca lo que usas: aquí verás las más y menos usadas, tus colores y cuánto rinde lo que compraste."
++          text="Agrega prendas y marca lo que usas: aquí verás las más y menos usadas y los colores de tu armario."
+         >
+           <Link to="/prenda/nueva" className="btn btn--primary">
+             Agregar una prenda
+@@ -80,8 +79,6 @@ export function StatsPage() {
+     );
+   }
+ 
+-  const { spend } = stats;
+-
+   return (
+     <>
+       {header}
+@@ -145,50 +142,6 @@ export function StatsPage() {
+         </div>
+       </section>
+ 
+-      <section className="section">
+-        <h2 className="section__title">Gasto</h2>
+-        {spend.pricedCount === 0 ? (
+-          <p className="notice">Agrega el precio en la ficha de tus prendas para ver cuánto has gastado y cuánto rinde cada una.</p>
+-        ) : (
+-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+-            <dl className="detail-list">
+-              <dt>Total</dt>
+-              <dd>
+-                {formatPrice(spend.total)}{' '}
+-                <span className="stat-row__detail">
+-                  ({spend.pricedCount} {spend.pricedCount === 1 ? 'prenda' : 'prendas'} con precio)
+-                </span>
+-              </dd>
+-              <dt>Por uso</dt>
+-              <dd>{spend.avgPerUse === null ? 'Aún sin usos registrados' : `${formatPrice(spend.avgPerUse)} en promedio`}</dd>
+-            </dl>
+-            {spend.best.length > 0 && (
+-              <div>
+-                <h3 className="stat-subtitle">Las que más rinden</h3>
+-                <ul className="stat-list">
+-                  {spend.best.map((c) => (
+-                    <li key={c.garment.id}>
+-                      <span>{c.garment.name}</span>
+-                      <span>{formatPrice(c.perUse)} por uso</span>
+-                    </li>
+-                  ))}
+-                </ul>
+-              </div>
+-            )}
+-            <div>
+-              <h3 className="stat-subtitle">Las que menos rinden</h3>
+-              <ul className="stat-list">
+-                {spend.worst.map((c) => (
+-                  <li key={c.garment.id}>
+-                    <span>{c.garment.name}</span>
+-                    <span>{c.uses === 0 ? `${formatPrice(c.price)} · sin usar` : `${formatPrice(c.perUse)} por uso`}</span>
+-                  </li>
+-                ))}
+-              </ul>
+-            </div>
+-          </div>
+-        )}
+-      </section>
+     </>
+   );
+ }
+diff --git a/src/ui/components.css b/src/ui/components.css
+index 4f82190..856085c 100644
+--- a/src/ui/components.css
++++ b/src/ui/components.css
+@@ -1233,3 +1233,27 @@
+ .account-actions .btn {
+   padding: 0 10px;
+ }
++
++.field-row--two {
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++}
++
++.pending-notice {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 10px;
++  margin-bottom: 12px;
++}
++
++.pending-notice--link {
++  margin: 12px 0 0;
++  min-height: 48px;
++  text-decoration: none;
++  color: inherit;
++}
++
++.pending-notice--link strong {
++  color: var(--color-on-primary-soft);
++  text-decoration: underline;
++}
+diff --git a/tests/e2e/borrador.spec.ts b/tests/e2e/borrador.spec.ts
+new file mode 100644
+index 0000000..fcdc4df
+--- /dev/null
++++ b/tests/e2e/borrador.spec.ts
+@@ -0,0 +1,70 @@
++import { expect, test } from '@playwright/test';
++import path from 'node:path';
++
++const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'polera-recortada.png');
++
++test.describe('Agregar prenda: no se pierde al salir', () => {
++  test.beforeEach(async ({ page }) => {
++    await page.addInitScript(() => {
++      localStorage.setItem('miauwfits.welcomed', '1');
++      localStorage.setItem('miauwfits.session', '2'); // Gaby
++    });
++  });
++
++  test('sin campo de precio', async ({ page }) => {
++    await page.goto('/prenda/nueva');
++    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
++    await page.getByRole('button', { name: 'Me gusta, continuar' }).click();
++    await expect(page.getByLabel('Talla')).toBeVisible();
++    await expect(page.getByLabel('Marca')).toBeVisible();
++    await expect(page.getByText('Precio')).toHaveCount(0);
++  });
++
++  test('sale al menú a mitad de camino, vuelve y termina', async ({ page }) => {
++    await page.goto('/prenda/nueva');
++    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
++    await page.getByRole('button', { name: 'Me gusta, continuar' }).click();
++    await page.getByLabel('Nombre').fill('Chaleco gris');
++    await page.getByRole('group', { name: /^Clima/ }).getByRole('button', { name: 'Frío', exact: true }).click();
++    await page.waitForTimeout(800); // deja que se guarde lo escrito
++
++    // Se va a otra pestaña, como al tocar el menú.
++    await page.getByRole('link', { name: 'Volver al armario' }).click();
++    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Outfits' }).click();
++    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Armario' }).click();
++    await page.getByRole('link', { name: /Tienes una prenda a medias/ }).click();
++
++    await expect(page.getByText('Retomamos la prenda que estabas agregando.')).toBeVisible();
++    await expect(page.getByText('Paso 3 de 3')).toBeVisible();
++    await expect(page.getByLabel('Nombre')).toHaveValue('Chaleco gris');
++    await expect(page.getByRole('group', { name: /^Clima/ }).getByRole('button', { name: 'Frío', exact: true })).toHaveAttribute(
++      'aria-pressed',
++      'true',
++    );
++
++    // También sobrevive a cerrar y abrir la app.
++    await page.reload();
++    await expect(page.getByLabel('Nombre')).toHaveValue('Chaleco gris');
++
++    await page.getByRole('group', { name: /^Ocasión/ }).getByRole('button', { name: 'Casual', exact: true }).click();
++    await page.getByRole('button', { name: 'Guardar prenda' }).click();
++    await expect(page.getByText('Chaleco gris')).toBeVisible();
++    await expect(page.getByRole('link', { name: /Tienes una prenda a medias/ })).toHaveCount(0);
++
++    await page.goto('/prenda/nueva');
++    await expect(page.getByText('Paso 1 de 3')).toBeVisible();
++  });
++
++  test('"Empezar de nuevo" descarta lo guardado', async ({ page }) => {
++    await page.goto('/prenda/nueva');
++    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
++    await expect(page.getByRole('button', { name: 'Me gusta, continuar' })).toBeVisible();
++    await page.goto('/armario');
++    await page.goto('/prenda/nueva');
++    await expect(page.getByText('Paso 2 de 3')).toBeVisible();
++    await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
++    await expect(page.getByText('Paso 1 de 3')).toBeVisible();
++    await page.goto('/armario');
++    await expect(page.getByRole('link', { name: /Tienes una prenda a medias/ })).toHaveCount(0);
++  });
++});
+diff --git a/tests/unit/closet.test.ts b/tests/unit/closet.test.ts
+index 4b88595..9ab9815 100644
+--- a/tests/unit/closet.test.ts
++++ b/tests/unit/closet.test.ts
+@@ -72,8 +72,4 @@ describe('validación de prenda', () => {
+     expect(clean.formality).toBe(5);
+   });
+ 
+-  it('rechaza precios no enteros', () => {
+-    const draft = { ...emptyDraft(), name: 'x', climates: ['hot' as const], occasions: ['casual' as const], price: 10.5 };
+-    expect(validateDraft(draft).price).toBeTruthy();
+-  });
+ });
+diff --git a/tests/unit/stats.test.ts b/tests/unit/stats.test.ts
+index fc3e433..0dcdd61 100644
+--- a/tests/unit/stats.test.ts
++++ b/tests/unit/stats.test.ts
+@@ -34,10 +34,10 @@ function g(partial: Partial<Garment> = {}): Garment {
+ const log = (date: string, ...garmentIds: number[]): WearLog => ({ id: 0, userId: 2, date, garmentIds });
+ 
+ describe('estadísticas', () => {
+-  const polera = g({ name: 'Polera', price: 10_000 });
+-  const jeans = g({ name: 'Jeans', category: 'bottom', primaryColor: '#3B4E7A', colorFamily: 'cool', price: 30_000 });
+-  const vestido = g({ name: 'Vestido', category: 'onepiece', primaryColor: '#FADADD', colorFamily: 'pastel', price: 50_000 });
+-  const vieja = g({ name: 'Archivada', archived: 1, price: 99_000 });
++  const polera = g({ name: 'Polera' });
++  const jeans = g({ name: 'Jeans', category: 'bottom', primaryColor: '#3B4E7A', colorFamily: 'cool' });
++  const vestido = g({ name: 'Vestido', category: 'onepiece', primaryColor: '#FADADD', colorFamily: 'pastel' });
++  const vieja = g({ name: 'Archivada', archived: 1 });
+   const logs = [log('2026-11-20', polera.id, jeans.id), log('2026-11-25', polera.id), log('2026-11-28', polera.id, jeans.id)];
+   const s = getStats([polera, jeans, vestido, vieja], logs, '2026-11-30');
+ 
+@@ -69,18 +69,10 @@ describe('estadísticas', () => {
+     expect(s.categories.map((c) => c.id)).toEqual(['top', 'bottom', 'onepiece']);
+   });
+ 
+-  it('gasto y costo por uso (sin contar archivadas)', () => {
+-    expect(s.spend.total).toBe(90_000);
+-    expect(s.spend.pricedCount).toBe(3);
+-    expect(s.spend.avgPerUse).toBe(18_000); // 90.000 / 5 usos
+-    expect(s.spend.best[0]).toMatchObject({ perUse: 3333, uses: 3 });
+-    expect(s.spend.worst[0].garment.name).toBe('Vestido'); // nunca usado: cuesta el precio completo
+-  });
+ 
+   it('armario vacío', () => {
+     const empty = getStats([], [], '2026-11-30');
+     expect(empty.activeCount).toBe(0);
+-    expect(empty.spend.avgPerUse).toBeNull();
+     expect(empty.families).toEqual([]);
+   });
+ });
+-- 
+2.43.0
+

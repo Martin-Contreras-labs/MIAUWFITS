@@ -1233,3 +1233,27 @@
 .account-actions .btn {
   padding: 0 10px;
 }
+
+.field-row--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pending-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pending-notice--link {
+  margin: 12px 0 0;
+  min-height: 48px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.pending-notice--link strong {
+  color: var(--color-on-primary-soft);
+  text-decoration: underline;
+}

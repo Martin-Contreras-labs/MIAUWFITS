@@ -7,7 +7,6 @@ import { daysBetween, usageByGarment, usageOf } from './usage';
 export type GarmentUse = { garment: Garment; count: number; lastDate: string | null; daysSince: number | null };
 export type Share<T> = { id: T; label: string; count: number; pct: number };
 export type ColorCount = { name: string; hex: string; count: number };
-export type CostPerUse = { garment: Garment; price: number; uses: number; perUse: number };
 
 export type Stats = {
   activeCount: number;
@@ -20,21 +19,11 @@ export type Stats = {
   families: Share<ColorFamily>[];
   colors: ColorCount[];
   categories: Share<Category>[];
-  spend: {
-    total: number;
-    pricedCount: number;
-    /** Gasto total ÷ usos totales de las prendas con precio; null sin usos */
-    avgPerUse: number | null;
-    /** Las que más "rinden" (menor costo por uso, con al menos un uso) */
-    best: CostPerUse[];
-    /** Las que menos rinden (mayor costo por uso; sin usos cuenta el precio completo) */
-    worst: CostPerUse[];
-  };
 };
 
 const pct = (n: number, total: number) => (total === 0 ? 0 : Math.round((n / total) * 100));
 
-/** Estadísticas del armario a partir de las prendas y el registro de uso. Solo cuenta prendas no archivadas. */
+/** Estadísticas del armario (sin precios: se quitaron de la app) a partir de las prendas y el registro de uso. Solo cuenta prendas no archivadas. */
 export function getStats(garments: Garment[], logs: WearLog[], today: string, top = 5): Stats {
   const active = garments.filter((g) => g.archived === 0);
   const usage = usageByGarment(logs);
@@ -87,15 +76,6 @@ export function getStats(garments: Garment[], logs: WearLog[], today: string, to
     return { id, label, count, pct: pct(count, active.length) };
   }).filter((c) => c.count > 0);
 
-  const priced = uses.filter((u) => typeof u.garment.price === 'number' && u.garment.price > 0);
-  const total = priced.reduce((s, u) => s + u.garment.price!, 0);
-  const totalUses = priced.reduce((s, u) => s + u.count, 0);
-  const cpu: CostPerUse[] = priced.map((u) => ({
-    garment: u.garment,
-    price: u.garment.price!,
-    uses: u.count,
-    perUse: Math.round(u.garment.price! / Math.max(1, u.count)),
-  }));
 
   return {
     activeCount: active.length,
@@ -107,15 +87,5 @@ export function getStats(garments: Garment[], logs: WearLog[], today: string, to
     families,
     colors,
     categories,
-    spend: {
-      total,
-      pricedCount: priced.length,
-      avgPerUse: totalUses > 0 ? Math.round(total / totalUses) : null,
-      best: cpu
-        .filter((c) => c.uses > 0)
-        .sort((a, b) => a.perUse - b.perUse)
-        .slice(0, 3),
-      worst: [...cpu].sort((a, b) => b.perUse - a.perUse || a.uses - b.uses).slice(0, 3),
-    },
   };
 }

@@ -22,7 +22,7 @@ export type Garment = {
   colorFamily: ColorFamily;
   size?: string;
   brand?: string;
-  /** Pesos chilenos, entero */
+  /** Ya no se pide (se quitó del formulario). Se conserva solo para no romper datos antiguos. */
   price?: number;
   /** Imagen que se muestra (recorte automático o recorte subido) */
   imageId: number;
@@ -55,7 +55,7 @@ export function emptyDraft(category: Category = 'top'): GarmentDraft {
   };
 }
 
-export type DraftErrors = Partial<Record<'name' | 'climates' | 'occasions' | 'seasons' | 'price', string>>;
+export type DraftErrors = Partial<Record<'name' | 'climates' | 'occasions' | 'seasons', string>>;
 
 export function validateDraft(draft: GarmentDraft): DraftErrors {
   const errors: DraftErrors = {};
@@ -64,9 +64,6 @@ export function validateDraft(draft: GarmentDraft): DraftErrors {
   if (draft.climates.length === 0) errors.climates = 'Elige al menos un clima.';
   if (draft.occasions.length === 0) errors.occasions = 'Elige al menos una ocasión.';
   if (draft.seasons.length === 0) errors.seasons = 'Elige al menos una temporada.';
-  if (draft.price !== undefined && (!Number.isInteger(draft.price) || draft.price < 0)) {
-    errors.price = 'El precio debe ser un número entero.';
-  }
   return errors;
 }
 
@@ -87,7 +84,3 @@ function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-export function formatPrice(price: number): string {
-  return clp.format(price);
-}

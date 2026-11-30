@@ -4,6 +4,7 @@ import { NO_FILTERS, countActiveFilters, filterGarments, type ClosetFilters } fr
 import { CATEGORIES, CLIMATES, COLOR_FAMILIES, OCCASIONS, SEASONS, STYLES, labelOf, type Category } from '../../domain/models/tags';
 import { listGarments } from '../../data/repositories/garments';
 import { listWearLogs } from '../../data/repositories/wear';
+import { loadPendingGarment } from '../../data/repositories/garmentDraft';
 import { localISODate, usageByGarment, usageLabel, usageOf } from '../../domain/usage';
 import { useLiveQuery } from '../../data/useLiveQuery';
 import { ChipGroup } from '../../ui/ChipGroup';
@@ -52,6 +53,7 @@ export function ClosetPage() {
   const total = useMemo(() => (garments ?? []).filter((g) => !g.archived).length, [garments]);
   const countFor = useCallback((f: ClosetFilters) => filterGarments(garments ?? [], f, query).length, [garments, query]);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const pending = useLiveQuery(loadPendingGarment, []);
   const activeCount = countActiveFilters(filters);
 
   return (
@@ -60,6 +62,13 @@ export function ClosetPage() {
         <h1 className="page-title">Armario</h1>
         <span className="page-subtitle">{total === 1 ? '1 prenda' : `${total} prendas`}</span>
       </div>
+
+      {pending && (
+        <Link to="/prenda/nueva" className="notice pending-notice pending-notice--link">
+          <span>Tienes una prenda a medias.</span>
+          <strong>Continuar</strong>
+        </Link>
+      )}
 
       {garments !== undefined && total === 0 ? (
         <EmptyState

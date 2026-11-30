@@ -1,8 +1,15 @@
-import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { colorName } from '../../domain/colors';
 import { emptyDraft, validateDraft, type DraftErrors, type GarmentDraft } from '../../domain/models/garment';
 import { createGarment } from '../../data/repositories/garments';
+import {
+  clearPendingGarment,
+  loadPendingGarment,
+  pendingKey,
+  savePendingGarment,
+  type PendingGarment,
+} from '../../data/repositories/garmentDraft';
 import type { EncodedImage } from '../../data/imaging/image';
 import {
   prepareAutoCutout,
@@ -38,25 +45,85 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Algo salió mal.';
 }
 
+/** Paso guardado → paso de la pantalla. */
+function stepFromPending(p: PendingGarment): Step {
+  if (p.step === 'review') return { name: 'review', images: p.images, original: p.original };
+  if (p.step === 'failed') return { name: 'failed', original: p.original, message: p.message };
+  return { name: 'details', images: p.images };
+}
+
 export function AddGarmentPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>({ name: 'photo' });
+  const [step, setStepState] = useState<Step>({ name: 'photo' });
   const [draft, setDraft] = useState<GarmentDraft>(emptyDraft());
   const [errors, setErrors] = useState<DraftErrors>({});
   const [saving, setSaving] = useState(false);
   const [inlineError, setInlineError] = useState<string>();
+  const [loaded, setLoaded] = useState(false);
+  const [restored, setRestored] = useState(false);
+  // La clave se fija al abrir: si el recorte termina con la pantalla cerrada, se guarda igual en la cuenta correcta.
+  const key = useRef(pendingKey()).current;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  /**
+   * Cambia de paso y lo guarda en el teléfono. Se llama también cuando la pantalla ya se cerró
+   * (por ejemplo, si el recorte termina después de que Gaby tocó el menú): así nada se pierde.
+   */
+  const setStep = (next: Step, nextDraft?: GarmentDraft) => {
+    setStepState(next);
+    if (next.name === 'review') void savePendingGarment({ step: 'review', images: next.images, original: next.original }, key);
+    else if (next.name === 'failed') void savePendingGarment({ step: 'failed', original: next.original, message: next.message }, key);
+    else if (next.name === 'details')
+      void savePendingGarment({ step: 'details', images: next.images, draft: nextDraft ?? draftRef.current }, key);
+  };
+
+  // Retoma la prenda a medias, si hay.
+  useEffect(() => {
+    let cancelled = false;
+    loadPendingGarment()
+      .then((pending) => {
+        if (cancelled || !pending) return;
+        if (pending.step === 'details') setDraft(pending.draft);
+        setStepState(stepFromPending(pending));
+        setRestored(true);
+      })
+      .catch((error) => console.error('[MIAUWFITS] no se pudo leer la prenda a medias', error))
+      .finally(() => !cancelled && setLoaded(true));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Guarda lo que se va escribiendo en el formulario (medio segundo después de dejar de escribir).
+  useEffect(() => {
+    if (step.name !== 'details') return;
+    const images = step.images;
+    const t = setTimeout(() => void savePendingGarment({ step: 'details', images, draft }, key), 500);
+    return () => clearTimeout(t);
+  }, [draft, step, key]);
+
+  const startOver = async () => {
+    await clearPendingGarment();
+    setRestored(false);
+    setDraft(emptyDraft());
+    setErrors({});
+    setStepState({ name: 'photo' });
+  };
 
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setInlineError(undefined);
+    setRestored(false);
+    void clearPendingGarment();
     setStep({ name: 'working', message: 'Preparando la foto…' });
     let original: EncodedImage;
     try {
       original = await prepareOriginal(file);
     } catch (error) {
-      setStep({ name: 'photo' });
+      setStepState({ name: 'photo' });
       setInlineError(errorMessage(error));
       return;
     }
@@ -86,7 +153,7 @@ export function AddGarmentPage() {
       setStep({ name: 'review', images, original: original ?? images.display });
     } catch (error) {
       if (original) setStep({ name: 'failed', original, message: errorMessage(error) });
-      else setStep({ name: 'photo' });
+      else setStepState({ name: 'photo' });
     }
   };
 
@@ -101,9 +168,10 @@ export function AddGarmentPage() {
   };
 
   const accept = (images: PreparedImages) => {
-    setDraft(draftFrom(images));
+    const fresh = draftFrom(images);
+    setDraft(fresh);
     setErrors({});
-    setStep({ name: 'details', images });
+    setStep({ name: 'details', images }, fresh);
   };
 
   const save = async () => {
@@ -117,6 +185,7 @@ export function AddGarmentPage() {
     setSaving(true);
     try {
       await createGarment(draft, step.images);
+      await clearPendingGarment();
       void requestPersistentStorage();
       navigate('/armario', { replace: true });
     } catch (error) {
@@ -143,7 +212,18 @@ export function AddGarmentPage() {
       </div>
 
       <div className="sub-page__body" style={{ marginTop: 14 }}>
-        {step.name === 'photo' && <PhotoStep onPhoto={onPhoto} onUserCutout={(e) => onUserCutout(e)} error={inlineError} />}
+        {!loaded && <div className="garment-preview checker" aria-busy="true" />}
+
+        {restored && step.name !== 'photo' && (
+          <div className="notice pending-notice" role="status">
+            <span>Retomamos la prenda que estabas agregando.</span>
+            <button type="button" className="link-button" onClick={startOver}>
+              Empezar de nuevo
+            </button>
+          </div>
+        )}
+
+        {loaded && step.name === 'photo' && <PhotoStep onPhoto={onPhoto} onUserCutout={(e) => onUserCutout(e)} error={inlineError} />}
 
         {step.name === 'working' && <WorkingStep message={step.message} progress={step.progress} />}
 
@@ -152,7 +232,7 @@ export function AddGarmentPage() {
             images={step.images}
             onAccept={() => accept(step.images)}
             onUserCutout={(e) => onUserCutout(e, step.original)}
-            onRetake={() => setStep({ name: 'photo' })}
+            onRetake={startOver}
           />
         )}
 
@@ -162,7 +242,7 @@ export function AddGarmentPage() {
             original={step.original}
             onUserCutout={(e) => onUserCutout(e, step.original)}
             onWithout={() => applyWithoutCutout(step.original)}
-            onRetake={() => setStep({ name: 'photo' })}
+            onRetake={startOver}
           />
         )}
 

@@ -72,8 +72,4 @@ describe('validación de prenda', () => {
     expect(clean.formality).toBe(5);
   });
 
-  it('rechaza precios no enteros', () => {
-    const draft = { ...emptyDraft(), name: 'x', climates: ['hot' as const], occasions: ['casual' as const], price: 10.5 };
-    expect(validateDraft(draft).price).toBeTruthy();
-  });
 });

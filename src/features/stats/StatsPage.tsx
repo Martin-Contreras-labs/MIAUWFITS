@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { formatPrice } from '../../domain/models/garment';
 import { getStats, type GarmentUse, type Share } from '../../domain/stats';
 import { localISODate } from '../../domain/usage';
 import { listGarments } from '../../data/repositories/garments';
@@ -70,7 +69,7 @@ export function StatsPage() {
         <EmptyState
           icon={<ChartIcon size={40} />}
           title="Sin datos todavía"
-          text="Agrega prendas y marca lo que usas: aquí verás las más y menos usadas, tus colores y cuánto rinde lo que compraste."
+          text="Agrega prendas y marca lo que usas: aquí verás las más y menos usadas y los colores de tu armario."
         >
           <Link to="/prenda/nueva" className="btn btn--primary">
             Agregar una prenda
@@ -79,8 +78,6 @@ export function StatsPage() {
       </>
     );
   }
-
-  const { spend } = stats;
 
   return (
     <>
@@ -145,50 +142,6 @@ export function StatsPage() {
         </div>
       </section>
 
-      <section className="section">
-        <h2 className="section__title">Gasto</h2>
-        {spend.pricedCount === 0 ? (
-          <p className="notice">Agrega el precio en la ficha de tus prendas para ver cuánto has gastado y cuánto rinde cada una.</p>
-        ) : (
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <dl className="detail-list">
-              <dt>Total</dt>
-              <dd>
-                {formatPrice(spend.total)}{' '}
-                <span className="stat-row__detail">
-                  ({spend.pricedCount} {spend.pricedCount === 1 ? 'prenda' : 'prendas'} con precio)
-                </span>
-              </dd>
-              <dt>Por uso</dt>
-              <dd>{spend.avgPerUse === null ? 'Aún sin usos registrados' : `${formatPrice(spend.avgPerUse)} en promedio`}</dd>
-            </dl>
-            {spend.best.length > 0 && (
-              <div>
-                <h3 className="stat-subtitle">Las que más rinden</h3>
-                <ul className="stat-list">
-                  {spend.best.map((c) => (
-                    <li key={c.garment.id}>
-                      <span>{c.garment.name}</span>
-                      <span>{formatPrice(c.perUse)} por uso</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div>
-              <h3 className="stat-subtitle">Las que menos rinden</h3>
-              <ul className="stat-list">
-                {spend.worst.map((c) => (
-                  <li key={c.garment.id}>
-                    <span>{c.garment.name}</span>
-                    <span>{c.uses === 0 ? `${formatPrice(c.price)} · sin usar` : `${formatPrice(c.perUse)} por uso`}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        )}
-      </section>
     </>
   );
 }

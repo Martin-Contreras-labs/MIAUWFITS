@@ -48,7 +48,7 @@ Cuatro objetos: **prenda**, **outfit** (collage de prendas), **plan semanal** y 
 | Paleta de colores | Color principal + secundario detectados de la foto; familia: neutro, cálido, frío, pastel, tierra | Combinaciones armónicas |
 | Estampado | Liso, estampado | Máximo una pieza estampada por outfit |
 | Frecuencia de uso | Calculada: veces usada, último uso, días sin usar | Rotar prendas y no repetir |
-| Datos de compra | Talla, marca, precio (opcionales) | Ficha de la prenda y estadísticas |
+| Datos de compra | Talla y marca (opcionales) | Ficha de la prenda |
 
 **Unisex:** no se clasifica por género; las categorías son por función de la prenda y los estilos por estética.
 
@@ -63,7 +63,7 @@ Funciones v1:
 - [ ] No repetir un outfit hasta pasados 5 días (ajustable entre 4 y 5)
 - [ ] Planificación semanal: un outfit por día con el pronóstico de 7 días, editable
 - [ ] Marcar "Lo usé hoy" y calendario de uso
-- [ ] Favoritos y estadísticas (más y menos usadas, colores del armario, gasto por prenda)
+- [ ] Favoritos y estadísticas (más y menos usadas, colores del armario)
 - [ ] Tema Rosado pastel por defecto y Gris oscuro opcional
 - [ ] Exportar e importar respaldo (.zip)
 
@@ -182,9 +182,9 @@ Barra inferior con 5 pestañas; diseño pensado primero para iPhone (zonas segur
 | Armario | `/armario` | Pestaña 2 | Grilla por categoría, búsqueda y filtros |
 | Outfits | `/outfits` | Pestaña 3 | Collages guardados y favoritos |
 | Semana | `/semana` | Pestaña 4 | Próximos 7 días (hoy + 6, lo que cubre el pronóstico) con clima; regenerar, fijar, otra idea o cambiar ocasión y clima por día |
-| Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, gasto |
+| Estadísticas | `/estadisticas` | Pestaña 5 | Más y menos usadas, colores, categorías |
 | Agregar prenda | `/prenda/nueva` | Botón + en Armario | Foto → recorte automático → aceptar o subir recorte propio → etiquetas |
-| Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, precio, veces usada |
+| Detalle de prenda | `/prenda/:id` | Toque en prenda | Foto, etiquetas, talla, marca, veces usada |
 | Editor de collage | `/outfit/:id/editar` | Outfits o "Guardar" en sugerencia | Lienzo con prendas arrastrables y bandeja inferior |
 | Clima manual | Hoja inferior | Sin internet o al tocar el clima | Calor, Templado, Frío |
 | Ajustes | `/ajustes` | Ícono superior | Tema, días sin repetir, ubicación, respaldo |
@@ -242,7 +242,7 @@ MIAUWFITS/
 | 8 | Volumen | Mucha ropa: miniaturas, WebP y lista virtualizada |
 | 9 | Recorte | Automático; si no gusta, la usuaria sube su propia imagen recortada |
 | 10 | Etiquetas | Listas fijas; solo Martin agrega valores en el código |
-| 11 | Datos extra | Talla, marca y precio; sin lugar de compra |
+| 11 | Datos extra | Talla y marca (opcionales). El precio se quitó: no aportaba como filtro |
 | 12 | Outfit | Collage libre |
 | 13 | Repetición | No repetir en 4–5 días (5 por defecto) |
 | 14 | Planificación | Plan semanal incluido |

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { colorName } from '../../domain/colors';
-import { formatPrice } from '../../domain/models/garment';
 import {
   CATEGORIES,
   CLIMATES,
@@ -133,12 +132,6 @@ export function GarmentDetailPage() {
             <>
               <dt>Marca</dt>
               <dd>{garment.brand}</dd>
-            </>
-          )}
-          {garment.price !== undefined && (
-            <>
-              <dt>Precio</dt>
-              <dd>{formatPrice(garment.price)}</dd>
             </>
           )}
           <dt>Uso</dt>

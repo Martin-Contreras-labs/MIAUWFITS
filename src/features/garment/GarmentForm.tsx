@@ -132,7 +132,7 @@ export function GarmentForm({ draft, errors, onChange }: Props) {
 
       <ChipGroup legend="Familia de color" options={COLOR_FAMILIES} value={draft.colorFamily} onChange={(v) => set('colorFamily', v)} />
 
-      <div className="field-row">
+      <div className="field-row field-row--two">
         <label className="text-field">
           Talla
           <input value={draft.size ?? ''} onChange={(e) => set('size', e.target.value)} placeholder="M" maxLength={10} />
@@ -141,21 +141,7 @@ export function GarmentForm({ draft, errors, onChange }: Props) {
           Marca
           <input value={draft.brand ?? ''} onChange={(e) => set('brand', e.target.value)} placeholder="Opcional" maxLength={30} />
         </label>
-        <label className="text-field">
-          Precio
-          <input
-            inputMode="numeric"
-            value={draft.price ?? ''}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, '');
-              set('price', digits ? Number(digits) : undefined);
-            }}
-            placeholder="$"
-            aria-invalid={Boolean(errors.price)}
-          />
-        </label>
       </div>
-      {errors.price && <p className="field-error">{errors.price}</p>}
     </div>
   );
 }

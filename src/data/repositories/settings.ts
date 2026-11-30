@@ -14,7 +14,7 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
 }
 
 /** Clave de un ajuste propio de cada usuario (las demás, como la ubicación, son del teléfono). */
-const mine = (key: string) => `u${requireUserId()}:${key}`;
+export const mine = (key: string) => `u${requireUserId()}:${key}`;
 
 export const KEYS = {
   noRepeatDays: 'suggest.noRepeatDays',

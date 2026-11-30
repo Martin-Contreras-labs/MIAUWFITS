@@ -34,10 +34,10 @@ function g(partial: Partial<Garment> = {}): Garment {
 const log = (date: string, ...garmentIds: number[]): WearLog => ({ id: 0, userId: 2, date, garmentIds });
 
 describe('estadísticas', () => {
-  const polera = g({ name: 'Polera', price: 10_000 });
-  const jeans = g({ name: 'Jeans', category: 'bottom', primaryColor: '#3B4E7A', colorFamily: 'cool', price: 30_000 });
-  const vestido = g({ name: 'Vestido', category: 'onepiece', primaryColor: '#FADADD', colorFamily: 'pastel', price: 50_000 });
-  const vieja = g({ name: 'Archivada', archived: 1, price: 99_000 });
+  const polera = g({ name: 'Polera' });
+  const jeans = g({ name: 'Jeans', category: 'bottom', primaryColor: '#3B4E7A', colorFamily: 'cool' });
+  const vestido = g({ name: 'Vestido', category: 'onepiece', primaryColor: '#FADADD', colorFamily: 'pastel' });
+  const vieja = g({ name: 'Archivada', archived: 1 });
   const logs = [log('2026-11-20', polera.id, jeans.id), log('2026-11-25', polera.id), log('2026-11-28', polera.id, jeans.id)];
   const s = getStats([polera, jeans, vestido, vieja], logs, '2026-11-30');
 
@@ -69,18 +69,10 @@ describe('estadísticas', () => {
     expect(s.categories.map((c) => c.id)).toEqual(['top', 'bottom', 'onepiece']);
   });
 
-  it('gasto y costo por uso (sin contar archivadas)', () => {
-    expect(s.spend.total).toBe(90_000);
-    expect(s.spend.pricedCount).toBe(3);
-    expect(s.spend.avgPerUse).toBe(18_000); // 90.000 / 5 usos
-    expect(s.spend.best[0]).toMatchObject({ perUse: 3333, uses: 3 });
-    expect(s.spend.worst[0].garment.name).toBe('Vestido'); // nunca usado: cuesta el precio completo
-  });
 
   it('armario vacío', () => {
     const empty = getStats([], [], '2026-11-30');
     expect(empty.activeCount).toBe(0);
-    expect(empty.spend.avgPerUse).toBeNull();
     expect(empty.families).toEqual([]);
   });
 });

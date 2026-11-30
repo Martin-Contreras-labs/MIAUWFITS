@@ -15,6 +15,7 @@ export type OutfitItem = {
 
 export type Outfit = {
   id: number;
+  userId: number;
   name: string;
   items: OutfitItem[];
   occasion?: Occasion;
@@ -28,6 +29,7 @@ export type OutfitDraft = Pick<Outfit, 'name' | 'items' | 'occasion'>;
 
 export type WearLog = {
   id: number;
+  userId: number;
   /** Fecha local YYYY-MM-DD */
   date: string;
   outfitId?: number;

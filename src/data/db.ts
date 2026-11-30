@@ -8,6 +8,7 @@ export type ImageKind = 'ORIGINAL' | 'CUTOUT' | 'USER_CUTOUT' | 'THUMB';
 
 export type StoredImage = {
   id: number;
+  userId: number;
   blob: Blob;
   kind: ImageKind;
   width: number;
@@ -24,6 +25,9 @@ export type SettingRow = { key: string; value: unknown };
  * Base local de MIAUWFITS (IndexedDB). El esquema completo de docs/ARCHITECTURE.md se declara
  * desde la versión 1 para no tener que migrar cuando lleguen outfits, plan semanal y uso.
  */
+/** Dueña de los datos creados antes de que existieran usuarios. */
+export const LEGACY_OWNER_ID = 2;
+
 export class MiauwfitsDB extends Dexie {
   garments!: EntityTable<Garment, 'id'>;
   images!: EntityTable<StoredImage, 'id'>;
@@ -48,6 +52,25 @@ export class MiauwfitsDB extends Dexie {
     this.version(2).stores({
       users: '++id, &nameKey',
     });
+    // Armarios separados: cada prenda, imagen, outfit y registro de uso es de un usuario.
+    // Lo que existía antes de los usuarios queda para Gaby (id 2), la usuaria principal.
+    this.version(3)
+      .stores({
+        garments: '++id, userId, [userId+archived], category, *climates, *occasions, *styles, *seasons, colorFamily, archived, createdAt',
+        images: '++id, userId, kind',
+        outfits: '++id, userId, isFavorite, occasion, createdAt',
+        wearLog: '++id, userId, date, outfitId, *garmentIds',
+      })
+      .upgrade(async (tx) => {
+        for (const table of ['garments', 'images', 'outfits', 'wearLog']) {
+          await tx
+            .table(table)
+            .toCollection()
+            .modify((row: { userId?: number }) => {
+              row.userId ??= LEGACY_OWNER_ID;
+            });
+        }
+      });
   }
 }
 

@@ -110,6 +110,13 @@ db.version(1).stores({
   settings: '&key',
 });
 db.version(2).stores({ users: '++id, &nameKey' });
+// v3: armarios separados. Lo anterior a los usuarios pasa a Gaby (id 2).
+db.version(3).stores({
+  garments: '++id, userId, [userId+archived], category, *climates, *occasions, *styles, *seasons, colorFamily, archived, createdAt',
+  images: '++id, userId, kind',
+  outfits: '++id, userId, isFavorite, occasion, createdAt',
+  wearLog: '++id, userId, date, outfitId, *garmentIds',
+});
 ```
 
 La frecuencia de uso no se guarda: se calcula desde `wearLog` (veces usada, último uso). Con cientos de prendas, la grilla usa miniaturas y lista virtualizada.
@@ -215,7 +222,7 @@ MIAUWFITS/
 | 2. Armario | Agregar prenda, recorte automático con opción de recorte propio, color, etiquetas, filtros | 50 prendas cargadas y filtrables sin lentitud |
 | 3. Outfits | Editor de collage, favoritos, "Lo usé hoy" | Historial de uso visible por prenda |
 | 4. Sugerencias | Clima (GPS + manual) y motor con reglas | Tests del motor en verde, sin repetir en 5 días |
-| 5. Usuarios | Tabla `users`, pantalla de ingreso, cerrar sesión en Ajustes; cuentas Martin y Gaby | Sin sesión no se ve ninguna pantalla; la sesión sobrevive al recargar |
+| 5. Usuarios | Tabla `users`, pantalla de ingreso, cerrar sesión en Ajustes; cuentas Martin y Gaby con armarios separados | Sin sesión no se ve ninguna pantalla; la sesión sobrevive al recargar |
 | 6. Semana | Plan semanal con pronóstico | 7 días sin prenda principal repetida |
 | 7. Publicación | Estadísticas, respaldo .zip, TWA en Play Store (prueba interna) | Martin la instala desde Play Store |
 
@@ -242,6 +249,6 @@ MIAUWFITS/
 | 17 | Logo | Cara de la gata de la foto, sin cuerpo ni fondo |
 | 18 | Idioma | Solo español |
 | 19 | Mockups | Sí, en el canvas de diseño |
-| 20 | Usuarios | Solo nombre y contraseña, guardados en el teléfono. Cuentas iniciales Martin y Gaby. Las prendas y outfits se comparten entre cuentas del mismo teléfono |
+| 20 | Usuarios | Solo nombre y contraseña, guardados en el teléfono. Cuentas iniciales Martin y Gaby. Cada cuenta tiene su propio armario, outfits, historial, ajustes de sugerencias y tema. Teléfonos distintos nunca comparten datos (no hay nube) |
 
 Pendientes: nombre de la URL (p. ej. `miauwfits.pages.dev`), quién crea la cuenta de Google Play (USD 25), repo privado o público, versión de iOS del iPhone de Gaby.

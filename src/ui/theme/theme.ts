@@ -60,12 +60,12 @@ export function setTheme(theme: ThemeName): void {
   listeners.forEach((listener) => listener());
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeTheme(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function useTheme(): [ThemeName, (theme: ThemeName) => void] {
-  const theme = useSyncExternalStore(subscribe, getTheme, () => DEFAULT_THEME);
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, () => DEFAULT_THEME);
   return [theme, setTheme];
 }

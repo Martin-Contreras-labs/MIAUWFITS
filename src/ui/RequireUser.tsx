@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { User } from '../domain/models/user';
-import { useCurrentUser } from '../data/session';
+import { endedByLogout, useCurrentUser } from '../data/session';
 import { hasSeenWelcome } from '../pwa/install';
 
 const UserContext = createContext<User | null>(null);
@@ -20,7 +20,10 @@ export function RequireUser() {
 
   if (!hasSeenWelcome()) return <Navigate to="/bienvenida" replace />;
   if (user === undefined) return <div aria-busy="true" />;
-  if (user === null) return <Navigate to="/ingresar" replace state={{ from: location.pathname + location.search }} />;
+  if (user === null) {
+    const from = endedByLogout() ? '/' : location.pathname + location.search;
+    return <Navigate to="/ingresar" replace state={{ from }} />;
+  }
 
   return (
     <UserContext.Provider value={user}>

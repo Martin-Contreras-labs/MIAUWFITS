@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { endSession } from '../../data/session';
 import { useUser } from '../../ui/RequireUser';
 import { getNoRepeatDays, setNoRepeatDays } from '../../data/repositories/settings';
@@ -18,7 +18,6 @@ export function SettingsPage() {
   const installed = isStandalone();
   const noRepeatDays = useLiveQuery(getNoRepeatDays, []);
   const user = useUser();
-  const navigate = useNavigate();
 
   return (
     <div className="app-shell" style={{ paddingBottom: 'calc(24px + var(--safe-bottom))' }}>
@@ -42,8 +41,8 @@ export function SettingsPage() {
               type="button"
               className="btn btn--secondary"
               onClick={() => {
+                // RequireUser lleva a /ingresar; al volver a entrar se parte en Hoy.
                 endSession();
-                navigate('/ingresar', { replace: true });
               }}
             >
               Cerrar sesión

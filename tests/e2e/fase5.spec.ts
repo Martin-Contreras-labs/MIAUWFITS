@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import path from 'node:path';
+
+const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'polera-recortada.png');
 
 async function login(page: Page, name: string, password: string) {
   await page.getByLabel('Nombre').fill(name);
@@ -43,5 +46,37 @@ test.describe('Fase 5: usuarios', () => {
     await expect(page).toHaveURL(/\/ingresar$/);
     await page.goto('/');
     await expect(page).toHaveURL(/\/ingresar$/);
+  });
+
+  test('cada usuario tiene su propio armario y su propio tema', async ({ page }) => {
+    await page.goto('/');
+    await login(page, 'Gaby', '12345');
+    await expect(page.getByRole('heading', { name: 'Hola, Gaby' })).toBeVisible();
+    await page.goto('/prenda/nueva');
+    await page.locator('input[type=file][accept="image/png,image/webp"]').first().setInputFiles(FIXTURE);
+    await page.getByRole('button', { name: 'Me gusta, continuar' }).click();
+    await page.getByLabel('Nombre').fill('Polera de Gaby');
+    await page.getByRole('group', { name: /^Clima/ }).getByRole('button', { name: 'Templado', exact: true }).click();
+    await page.getByRole('group', { name: /^Ocasión/ }).getByRole('button', { name: 'Casual', exact: true }).click();
+    await page.getByRole('button', { name: 'Guardar prenda' }).click();
+    await expect(page.getByText('Polera de Gaby')).toBeVisible();
+
+    await page.goto('/ajustes');
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/\/ingresar$/);
+    await login(page, 'Martin', '12345');
+    await expect(page.getByText('Tu armario está vacío')).toBeVisible();
+    await page.goto('/armario');
+    await expect(page.getByText('Polera de Gaby')).toHaveCount(0);
+
+    // Martin elige gris; al volver Gaby recupera su rosado.
+    await page.goto('/ajustes');
+    await page.getByText('Gris oscuro').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'gris');
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await login(page, 'Gaby', '12345');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'rosa');
+    await page.goto('/armario');
+    await expect(page.getByText('Polera de Gaby')).toBeVisible();
   });
 });

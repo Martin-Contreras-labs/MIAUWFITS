@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { User } from '../domain/models/user';
+import { getTheme, parseTheme, setTheme, subscribeTheme } from '../ui/theme/theme';
 import { ensureDefaultUsers, getUser } from './repositories/users';
 
 /** Sesión en este teléfono: el id del usuario que ingresó. Dura hasta "Cerrar sesión". */
@@ -15,6 +16,27 @@ function read(): number | null {
   }
 }
 
+/** Cada usuario recuerda su tema (p. ej. Gaby rosado, Martin gris). */
+const themeKey = (userId: number) => `miauwfits.theme.u${userId}`;
+
+function restoreThemeFor(userId: number): void {
+  try {
+    const saved = localStorage.getItem(themeKey(userId));
+    setTheme(parseTheme(saved));
+  } catch {
+    // sin almacenamiento: se queda el tema actual
+  }
+}
+
+subscribeTheme(() => {
+  if (memory === null) return;
+  try {
+    localStorage.setItem(themeKey(memory), getTheme());
+  } catch {
+    // nada
+  }
+});
+
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -25,6 +47,8 @@ export function startSession(userId: number): void {
     // Sin almacenamiento la sesión dura lo que la pestaña.
   }
   memory = userId;
+  loggedOut = false;
+  restoreThemeFor(userId);
   notify();
 }
 
@@ -35,10 +59,27 @@ export function endSession(): void {
     // nada que borrar
   }
   memory = null;
+  loggedOut = true;
   notify();
 }
 
 let memory: number | null = read();
+let loggedOut = false;
+
+/** true si la sesión terminó con "Cerrar sesión" (no se vuelve a la pantalla anterior al entrar). */
+export function endedByLogout(): boolean {
+  return loggedOut;
+}
+
+/** Id del usuario con sesión. Lo usan los repositorios para leer y escribir solo sus datos. */
+export function currentUserId(): number | null {
+  return memory;
+}
+
+export function requireUserId(): number {
+  if (memory === null) throw new Error('No hay sesión iniciada');
+  return memory;
+}
 
 /** Usuario actual: `undefined` mientras carga, `null` si no hay sesión válida. */
 export function useCurrentUser(): User | null | undefined {

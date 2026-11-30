@@ -51,9 +51,9 @@ describe('collage', () => {
 
 describe('uso', () => {
   const logs: WearLog[] = [
-    { id: 1, date: '2026-11-20', outfitId: 1, garmentIds: [1, 2] },
-    { id: 2, date: '2026-11-25', outfitId: 2, garmentIds: [1, 3] },
-    { id: 3, date: '2026-11-25', garmentIds: [1] }, // mismo día: no cuenta doble
+    { id: 1, userId: 2, date: '2026-11-20', outfitId: 1, garmentIds: [1, 2] },
+    { id: 2, userId: 2, date: '2026-11-25', outfitId: 2, garmentIds: [1, 3] },
+    { id: 3, userId: 2, date: '2026-11-25', garmentIds: [1] }, // mismo día: no cuenta doble
   ];
 
   it('cuenta días de uso por prenda', () => {

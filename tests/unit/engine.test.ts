@@ -13,6 +13,7 @@ function g(partial: Partial<Garment> & Pick<Garment, 'category'>): Garment {
   const id = nextId++;
   return {
     id,
+    userId: 2,
     name: `${partial.category}-${id}`,
     climates: ['mild'],
     occasions: ['casual'],

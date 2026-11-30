@@ -45,7 +45,8 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
 - Fase 5 lista (agregada después del plan original; Semana pasa a ser la 6 y Publicación la 7): usuarios locales.
   - Tabla `users` (Dexie versión 2), PBKDF2-SHA256 con WebCrypto en `src/data/auth/password.ts`. Cuentas iniciales Martin (id 1) y Gaby (id 2) creadas por `ensureDefaultUsers()`; en el código solo están sal y hash, porque el repo es público.
   - Sesión = id en `localStorage` (`miauwfits.session`). `RequireUser` protege todas las rutas salvo `/bienvenida` e `/ingresar`. Cerrar sesión en Ajustes.
-  - Es un candado de uso personal, no seguridad real: todo vive en el teléfono y los datos no se separan por usuario.
+  - Armarios separados (Dexie versión 3): `garments`, `images`, `outfits` y `wearLog` llevan `userId`; los repositorios filtran con `requireUserId()` de `src/data/session.ts`. Lo creado antes de los usuarios pasó a Gaby (id 2). Ajustes de sugerencias con prefijo `u<id>:` en `settings`; la ubicación y la caché del clima son del teléfono. El tema se recuerda por usuario (`miauwfits.theme.u<id>`).
+  - Es un candado de uso personal, no seguridad real: todo vive en el teléfono.
   - En los tests e2e la sesión se fija con `localStorage.setItem('miauwfits.session', '2')`.
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.

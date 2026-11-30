@@ -7,6 +7,7 @@ function garment(over: Partial<Garment>): Garment {
   return {
     ...emptyDraft('top'),
     id: nextId++,
+    userId: 2,
     name: 'Prenda',
     climates: ['mild'],
     occasions: ['casual'],

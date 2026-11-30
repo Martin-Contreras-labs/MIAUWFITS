@@ -2,6 +2,8 @@ import type { Category, Climate, ColorFamily, Occasion, Pattern, Season, Style }
 
 export type Garment = {
   id: number;
+  /** Dueña o dueño de la prenda: cada usuario tiene su propio armario */
+  userId: number;
   name: string;
   category: Category;
   climates: Climate[];
@@ -32,7 +34,7 @@ export type Garment = {
 };
 
 /** Datos que el formulario edita (sin ids de imagen ni fechas). */
-export type GarmentDraft = Omit<Garment, 'id' | 'imageId' | 'thumbId' | 'originalId' | 'createdAt' | 'updatedAt' | 'archived'>;
+export type GarmentDraft = Omit<Garment, 'id' | 'userId' | 'imageId' | 'thumbId' | 'originalId' | 'createdAt' | 'updatedAt' | 'archived'>;
 
 /** Valores iniciales razonables según la categoría. */
 export function emptyDraft(category: Category = 'top'): GarmentDraft {

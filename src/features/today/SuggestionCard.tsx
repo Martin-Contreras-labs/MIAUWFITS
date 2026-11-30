@@ -1,0 +1,53 @@
+import { useMemo, useState } from 'react';
+import type { Suggestion } from '../../domain/engine/types';
+import { CollageCanvas, type GarmentLookup } from '../collage/CollageCanvas';
+import { collageItems } from './suggestionActions';
+
+type Props = {
+  suggestion: Suggestion;
+  index: number;
+  total: number;
+  lookup: GarmentLookup;
+  onWear: () => Promise<void>;
+  onSave: () => Promise<void>;
+  onDismiss: () => Promise<void>;
+};
+
+export function SuggestionCard({ suggestion, index, total, lookup, onWear, onSave, onDismiss }: Props) {
+  const items = useMemo(() => collageItems(suggestion.garments), [suggestion.garments]);
+  const [busy, setBusy] = useState(false);
+  const names = suggestion.garments.map((g) => g.name).join(' · ');
+
+  const run = (action: () => Promise<void>) => async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="suggestion" aria-label={`Sugerencia ${index + 1} de ${total}`}>
+      <div className="suggestion__top">
+        <span className="suggestion__count">
+          Idea {index + 1} de {total}
+        </span>
+        <button type="button" className="link-button" onClick={run(onDismiss)} disabled={busy}>
+          Descartar
+        </button>
+      </div>
+      <CollageCanvas items={items} garments={lookup} className="collage--thumb" label={`Outfit sugerido: ${names}`} />
+      <p className="suggestion__names">{names}</p>
+      <div className="suggestion__actions">
+        <button type="button" className="btn btn--secondary" onClick={run(onSave)} disabled={busy}>
+          Guardar
+        </button>
+        <button type="button" className="btn btn--primary" onClick={run(onWear)} disabled={busy}>
+          Lo usé hoy
+        </button>
+      </div>
+    </article>
+  );
+}

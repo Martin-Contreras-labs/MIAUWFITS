@@ -35,6 +35,13 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - El recorte corre en el hilo principal con import dinámico; la primera vez descarga el modelo desde el CDN de IMG.LY (requiere internet una vez). Si falla, se ofrece subir un recorte propio o usar la foto tal cual.
   - En vez de lista virtualizada se usa `content-visibility: auto` en las tarjetas; probado fluido con 50 prendas. Si llega a cientos y se pone lento, cambiar a virtualización.
   - Familias de color: lila, celeste, rosado claro → pastel; beige y crema → neutro (ver `src/domain/colors.ts`).
+- Fase 4 lista: clima (GPS + Open-Meteo, caché de 3 h en `weatherCache`, elección manual del día en `settings`) y motor de sugerencias en `src/domain/engine/` (filter, rules, colorHarmony, score, suggest).
+  - Clima del día = 0,35·mín + 0,65·máx, con los umbrales Calor/Templado/Frío.
+  - Abrigo obligatorio solo con frío; con lluvia ≥ 50 % basta calzado o abrigo apto para lluvia.
+  - "Máximo dos colores intensos" cuenta colores distintos (tonos a ≤15° son el mismo): un look rojo entero pasa.
+  - Sin repetir: la base (superior + inferior, o enterizo) no vuelve antes de N días (4–5, en Ajustes). Para no explotar combinaciones, entran las mejores 14 superiores, 12 inferiores, 8 calzados y 6 abrigos.
+  - Aprendizaje: "Guardar" (+1), "Lo usé hoy" (+0,5) y "Descartar" (−1) sobre claves `color:<familias>` y `style:<estilo>`, en `settings`.
+  - En el Playwright de este sandbox, WebKit de Linux falla al guardar Blobs en IndexedDB (también en la Fase 2 sin cambios); el perfil Android pasa completo. Verificar iPhone en un Mac o en el teléfono.
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
 - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.

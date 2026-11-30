@@ -118,11 +118,11 @@ Reglas y puntajes, 100 % local y sin IA. Vive en `src/domain/engine/` como funci
 
 1. **Contexto:** clima del día (Open-Meteo con GPS; sin internet, Gaby elige Calor, Templado o Frío), ocasión elegida y fecha.
 2. **Filtro duro:** quita prendas archivadas, sin la ocasión, sin el clima o de otra temporada. Con probabilidad de lluvia ≥50 % exige calzado o abrigo apto para lluvia.
-3. **Armado:** superior + inferior (o enterizo) + calzado; abrigo si hace frío o llueve; 0–2 accesorios.
+3. **Armado:** superior + inferior (o enterizo) + calzado; abrigo obligatorio si hace frío y opcional si llueve (basta calzado o abrigo apto para lluvia); 0–2 accesorios.
 4. **Reglas de sentido** (si una falla, la combinación se descarta):
    - Formalidad: diferencia máxima de 1 punto entre piezas.
    - Máximo una pieza estampada.
-   - Máximo dos colores saturados que no sean neutros.
+   - Máximo dos colores saturados distintos que no sean neutros (tonos a ≤15° cuentan como uno).
    - Todas las piezas comparten al menos un estilo, o una es minimal o clásica (comodines).
 5. **Puntaje** con la fórmula de abajo; devuelve los 5 mejores sin repetir la prenda principal.
 6. **Sin repetir:** excluye outfits (y la misma combinación superior + inferior) usados o planificados en los últimos 5 días, ajustable a 4.

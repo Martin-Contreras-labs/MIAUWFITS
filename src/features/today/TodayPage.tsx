@@ -1,8 +1,31 @@
-import { Link } from 'react-router';
-import { countGarments } from '../../data/repositories/garments';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { suggestOutfits } from '../../domain/engine/suggest';
+import type { Suggestion, SuggestContext } from '../../domain/engine/types';
+import { OCCASIONS, type Climate } from '../../domain/models/tags';
+import { localISODate } from '../../domain/usage';
+import { climateOfDay, seasonOf } from '../../domain/weather';
+import { listGarments } from '../../data/repositories/garments';
+import { listOutfits } from '../../data/repositories/outfits';
+import {
+  getLastOccasion,
+  getManualClimate,
+  getNoRepeatDays,
+  getPreferences,
+  setLastOccasion,
+  setManualClimate,
+} from '../../data/repositories/settings';
+import { listWearLogs, undoWearLog } from '../../data/repositories/wear';
 import { useLiveQuery } from '../../data/useLiveQuery';
+import { ChipGroup } from '../../ui/ChipGroup';
 import { EmptyState } from '../../ui/EmptyState';
-import { HangerIcon, SunIcon } from '../../ui/icons';
+import { HangerIcon, RefreshIcon } from '../../ui/icons';
+import { CollageCanvas, type GarmentLookup } from '../collage/CollageCanvas';
+import { ClimateSheet } from './ClimateSheet';
+import { SuggestionCard } from './SuggestionCard';
+import { giveFeedback, saveSuggestion, wearSuggestion } from './suggestionActions';
+import { useTodayWeather } from './useTodayWeather';
+import { WeatherCard } from './WeatherCard';
 
 const dateFormatter = new Intl.DateTimeFormat('es-CL', {
   weekday: 'long',
@@ -16,14 +39,72 @@ export function formatToday(date: Date): string {
 }
 
 export function TodayPage() {
-  const count = useLiveQuery(countGarments, []);
+  const navigate = useNavigate();
+  const today = localISODate();
+  const garments = useLiveQuery(listGarments, []);
+  const logs = useLiveQuery(listWearLogs, []);
+  const outfits = useLiveQuery(listOutfits, []);
+  const settings = useLiveQuery(
+    async () => ({
+      manual: await getManualClimate(today),
+      occasion: await getLastOccasion(),
+      noRepeatDays: await getNoRepeatDays(),
+      prefs: await getPreferences(),
+    }),
+    [today],
+  );
+  const { state: weather, refresh } = useTodayWeather(today);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+
+  const active = garments?.filter((g) => g.archived === 0) ?? [];
+  const lookup = useMemo<GarmentLookup>(
+    () => new Map((garments ?? []).map((g) => [g.id, { name: g.name, imageId: g.imageId }])),
+    [garments],
+  );
+
+  const day = weather.status !== 'loading' && weather.ok ? (weather.forecast.days.find((d) => d.date === today) ?? null) : null;
+  const currentC = weather.status !== 'loading' && weather.ok ? weather.forecast.currentC : null;
+  const manual = settings?.manual ?? null;
+  const climate: Climate | null = manual ?? (day ? climateOfDay(day) : null);
+  const occasion = settings?.occasion ?? 'casual';
+
+  const result = useMemo(() => {
+    if (!garments || !logs || !settings || !climate) return null;
+    const ctx: SuggestContext = {
+      date: today,
+      climate,
+      rainProb: manual ? 0 : (day?.rainProb ?? 0),
+      occasion,
+      season: seasonOf(today),
+    };
+    const history = logs.map((l) => ({ date: l.date, garmentIds: l.garmentIds }));
+    return suggestOutfits(garments, ctx, {
+      history,
+      noRepeatDays: settings.noRepeatDays,
+      prefs: settings.prefs,
+      exclude: dismissed,
+    });
+  }, [garments, logs, settings, climate, manual, day, occasion, today, dismissed]);
+
+  const todayLogs = (logs ?? []).filter((l) => l.date === today);
+  const wornOutfit = todayLogs
+    .map((l) => ({ log: l, outfit: outfits?.find((o) => o.id === l.outfitId) }))
+    .find((x) => x.outfit);
+
+  const dismiss = async (s: Suggestion) => {
+    await giveFeedback(s, 'dismiss');
+    setDismissed((prev) => new Set(prev).add(s.key));
+  };
+
+  const loadingWeather = weather.status === 'loading' && !manual;
 
   return (
     <>
       <h1 className="page-title">Hola, Gaby</h1>
       <p className="page-subtitle">{formatToday(new Date())}</p>
 
-      {count === 0 && (
+      {garments !== undefined && active.length === 0 && (
         <EmptyState
           icon={<HangerIcon size={40} />}
           title="Tu armario está vacío"
@@ -35,16 +116,130 @@ export function TodayPage() {
         </EmptyState>
       )}
 
-      {count !== undefined && count > 0 && (
-        <EmptyState
-          icon={<SunIcon size={40} />}
-          title={count === 1 ? 'Tienes 1 prenda' : `Tienes ${count} prendas`}
-          text="Las sugerencias del día según el clima llegan en la próxima versión. Mientras, sigue llenando tu armario."
-        >
-          <Link to="/armario" className="btn btn--primary">
-            Ver mi armario
-          </Link>
-        </EmptyState>
+      {active.length > 0 && settings && (
+        <>
+          <div className="today-weather">
+            <WeatherCard
+              state={weather}
+              day={day}
+              currentC={currentC}
+              manual={manual}
+              climate={climate}
+              onOpen={() => setSheetOpen(true)}
+            />
+            {!manual && weather.status !== 'loading' && (
+              <button type="button" className="icon-button" aria-label="Actualizar clima" onClick={refresh}>
+                <RefreshIcon size={20} />
+              </button>
+            )}
+          </div>
+
+          <div className="section">
+            <ChipGroup
+              legend="Ocasión"
+              options={OCCASIONS}
+              value={occasion}
+              scroll
+              onChange={(o) => {
+                setDismissed(new Set());
+                void setLastOccasion(o);
+              }}
+            />
+          </div>
+
+          {wornOutfit?.outfit && (
+            <section className="section" aria-labelledby="hoy-llevas">
+              <h2 className="section__title" id="hoy-llevas">
+                Hoy llevas
+              </h2>
+              <div className="card worn-today">
+                <Link to={`/outfit/${wornOutfit.outfit.id}`} className="worn-today__link">
+                  <CollageCanvas
+                    items={wornOutfit.outfit.items}
+                    garments={lookup}
+                    className="collage--thumb"
+                    label={`Collage de ${wornOutfit.outfit.name}`}
+                  />
+                  <span>
+                    <strong>{wornOutfit.outfit.name}</strong>
+                    <span className="page-subtitle">✓ Registrado como usado hoy</span>
+                  </span>
+                </Link>
+                <button type="button" className="link-button" onClick={() => undoWearLog(wornOutfit.log.id)}>
+                  Deshacer
+                </button>
+              </div>
+            </section>
+          )}
+
+          <section className="section" aria-labelledby="sugerencias">
+            <h2 className="section__title" id="sugerencias">
+              {wornOutfit ? 'Otras ideas' : 'Sugerencias para hoy'}
+            </h2>
+
+            {!climate && !loadingWeather && (
+              <div className="card climate-prompt">
+                <p style={{ margin: 0 }}>Sin clima no podemos sugerir. ¿Cómo está el día?</p>
+                <div className="climate-prompt__buttons">
+                  {(['hot', 'mild', 'cold'] as const).map((c) => (
+                    <button key={c} type="button" className="btn btn--secondary" onClick={() => setManualClimate(today, c)}>
+                      {c === 'hot' ? 'Calor' : c === 'mild' ? 'Templado' : 'Frío'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {loadingWeather && !climate && <div className="suggestion suggestion--placeholder" aria-busy="true" />}
+
+            {result && !result.ok && (
+              <div className="notice" role="status">
+                {result.reason}
+                {dismissed.size > 0 && (
+                  <button type="button" className="link-button" onClick={() => setDismissed(new Set())}>
+                    Ver de nuevo las descartadas
+                  </button>
+                )}
+              </div>
+            )}
+
+            {result?.ok && (
+              <div className="suggestion-carousel">
+                {result.suggestions.map((s, i) => (
+                  <SuggestionCard
+                    key={s.key}
+                    suggestion={s}
+                    index={i}
+                    total={result.suggestions.length}
+                    lookup={lookup}
+                    onDismiss={() => dismiss(s)}
+                    onSave={async () => {
+                      const id = await saveSuggestion(s, occasion, today);
+                      navigate(`/outfit/${id}/editar`);
+                    }}
+                    onWear={async () => {
+                      await wearSuggestion(s, occasion, today);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {sheetOpen && (
+        <ClimateSheet
+          value={manual}
+          canUseForecast={day !== null}
+          onClose={() => setSheetOpen(false)}
+          onChoose={async (c) => {
+            await setManualClimate(today, c);
+            setDismissed(new Set());
+            setSheetOpen(false);
+          }}
+        />
       )}
     </>
   );

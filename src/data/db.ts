@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Garment } from '../domain/models/garment';
 import type { Outfit, WearLog } from '../domain/models/outfit';
+import type { WeatherDay } from '../domain/weather';
 
 export type ImageKind = 'ORIGINAL' | 'CUTOUT' | 'USER_CUTOUT' | 'THUMB';
 
@@ -13,6 +14,11 @@ export type StoredImage = {
   createdAt: number;
 };
 
+/** Un día del pronóstico guardado. `currentC` solo viene en el día de la consulta. */
+export type WeatherCacheRow = WeatherDay & { lat: number; lon: number; fetchedAt: number; currentC?: number | null };
+
+export type SettingRow = { key: string; value: unknown };
+
 /**
  * Base local de MIAUWFITS (IndexedDB). El esquema completo de docs/ARCHITECTURE.md se declara
  * desde la versión 1 para no tener que migrar cuando lleguen outfits, plan semanal y uso.
@@ -22,6 +28,8 @@ export class MiauwfitsDB extends Dexie {
   images!: EntityTable<StoredImage, 'id'>;
   outfits!: EntityTable<Outfit, 'id'>;
   wearLog!: EntityTable<WearLog, 'id'>;
+  weatherCache!: EntityTable<WeatherCacheRow, 'date'>;
+  settings!: EntityTable<SettingRow, 'key'>;
 
   constructor() {
     super('miauwfits');

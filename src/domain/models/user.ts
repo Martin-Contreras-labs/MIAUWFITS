@@ -21,3 +21,16 @@ export function validateLogin(name: string, password: string): LoginErrors {
   if (password.length === 0) errors.password = 'Escribe tu contraseña.';
   return errors;
 }
+
+export const MIN_PASSWORD_LENGTH = 4;
+
+export type PasswordErrors = Partial<Record<'current' | 'next' | 'confirm', string>>;
+
+export function validatePasswordChange(current: string, next: string, confirm: string): PasswordErrors {
+  const errors: PasswordErrors = {};
+  if (current.length === 0) errors.current = 'Escribe tu contraseña actual.';
+  if (next.length < MIN_PASSWORD_LENGTH) errors.next = `Usa al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  else if (next === current) errors.next = 'La nueva contraseña debe ser distinta de la actual.';
+  if (confirm !== next) errors.confirm = 'Las contraseñas no coinciden.';
+  return errors;
+}

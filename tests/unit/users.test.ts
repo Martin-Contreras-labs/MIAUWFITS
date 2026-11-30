@@ -31,3 +31,16 @@ describe('usuarios', () => {
     expect(validateLogin('Gaby', '12345')).toEqual({});
   });
 });
+
+describe('cambio de contraseña', () => {
+  it('valida la nueva contraseña', async () => {
+    const { validatePasswordChange } = await import('../../src/domain/models/user');
+    expect(validatePasswordChange('', '12', '1')).toEqual({
+      current: 'Escribe tu contraseña actual.',
+      next: 'Usa al menos 4 caracteres.',
+      confirm: 'Las contraseñas no coinciden.',
+    });
+    expect(validatePasswordChange('12345', '12345', '12345').next).toMatch(/distinta/);
+    expect(validatePasswordChange('12345', 'gatito', 'gatito')).toEqual({});
+  });
+});

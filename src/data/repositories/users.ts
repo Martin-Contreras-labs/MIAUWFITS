@@ -1,5 +1,5 @@
 import { nameKeyOf, type User } from '../../domain/models/user';
-import { verifyPassword } from '../auth/password';
+import { hashPassword, newSalt, PBKDF2_ITERATIONS, verifyPassword } from '../auth/password';
 import { db } from '../db';
 
 /**
@@ -48,4 +48,17 @@ export async function verifyLogin(name: string, password: string): Promise<User 
   const user = await db.users.where('nameKey').equals(nameKeyOf(name)).first();
   if (!user) return null;
   return (await verifyPassword(password, user)) ? user : null;
+}
+
+/** Cambia la contraseña si la actual es correcta. Devuelve false si no lo es. */
+export async function changePassword(userId: number, current: string, next: string): Promise<boolean> {
+  const user = await db.users.get(userId);
+  if (!user || !(await verifyPassword(current, user))) return false;
+  const salt = newSalt();
+  await db.users.update(userId, {
+    salt,
+    iterations: PBKDF2_ITERATIONS,
+    passwordHash: await hashPassword(next, salt, PBKDF2_ITERATIONS),
+  });
+  return true;
 }

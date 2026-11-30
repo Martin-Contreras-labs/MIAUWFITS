@@ -53,6 +53,11 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - Tabla `weekPlans` (Dexie v4) por usuario. La semana son los próximos 7 días (hoy + 6), no lunes a domingo, porque es lo que cubre el pronóstico.
   - La pantalla completa sola los días vacíos o con prendas archivadas. "Regenerar semana" no toca los fijados; "Cambiar" ajusta ocasión y clima de un día.
   - En Hoy, el outfit planificado para hoy aparece primero ("De tu plan") y lo planificado para los próximos días cuenta para no repetir.
+- Fase 7 (código) lista: estadísticas, respaldo .zip y cuenta.
+  - Estadísticas en `src/domain/stats.ts` (más y menos usadas, familias y colores, categorías, gasto y costo por uso). Solo prendas no archivadas.
+  - Respaldo con fflate: `miauwfits.json` + `images/<id>.webp`. Formato en `src/domain/backup.ts` (`BACKUP_FORMAT = 1`). Importar **reemplaza** el armario del usuario con sesión y remapea todos los ids; sirve para pasar el armario a otra cuenta o teléfono. En iPhone se ofrece compartir ("Guardar en Archivos"); si no, descarga.
+  - Ajustes › Cuenta: cambiar contraseña (mín. 4 caracteres) y cerrar sesión.
+  - Play Store: `android/twa-manifest.json` (paquete `cl.miauwfits.app`), `android/assetlinks.template.json`, guía paso a paso en `docs/PUBLICAR-ANDROID.md`, política en `public/privacidad.html`. Falta lo que requiere a Martin: cuenta de Play (USD 25), keystore, subir el .aab y la huella en `public/.well-known/assetlinks.json`.
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
 - El tema se guarda en `localStorage` (`miauwfits.theme`), no en Dexie: así `index.html` lo aplica antes de pintar y no hay parpadeo. Dexie entra en la Fase 2.

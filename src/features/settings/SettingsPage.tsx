@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { endSession } from '../../data/session';
-import { useUser } from '../../ui/RequireUser';
+import { AccountSection } from './AccountSection';
+import { BackupSection } from './BackupSection';
 import { getNoRepeatDays, setNoRepeatDays } from '../../data/repositories/settings';
 import { useLiveQuery } from '../../data/useLiveQuery';
 import { isStandalone, promptInstall, useCanPromptInstall } from '../../pwa/install';
@@ -17,7 +17,6 @@ export function SettingsPage() {
   const canInstall = useCanPromptInstall();
   const installed = isStandalone();
   const noRepeatDays = useLiveQuery(getNoRepeatDays, []);
-  const user = useUser();
 
   return (
     <div className="app-shell" style={{ paddingBottom: 'calc(24px + var(--safe-bottom))' }}>
@@ -31,24 +30,7 @@ export function SettingsPage() {
       </header>
 
       <main className="app-main">
-        <section className="section" style={{ marginTop: 6 }}>
-          <h2 className="section__title">Cuenta</h2>
-          <div className="card account-row">
-            <span>
-              Sesión iniciada como <strong>{user.name}</strong>
-            </span>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => {
-                // RequireUser lleva a /ingresar; al volver a entrar se parte en Hoy.
-                endSession();
-              }}
-            >
-              Cerrar sesión
-            </button>
-          </div>
-        </section>
+        <AccountSection />
 
         <section className="section">
           <h2 className="section__title" id="tema-titulo">
@@ -109,6 +91,8 @@ export function SettingsPage() {
             </span>
           </div>
         </section>
+
+        <BackupSection />
 
         <section className="section">
           <h2 className="section__title">App</h2>

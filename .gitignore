@@ -10,3 +10,10 @@ test-results/
 android/app/build/
 *.keystore
 *.jks
+android/*.keystore
+android/app/
+android/gradle/
+android/.gradle/
+android/*.apk
+android/*.aab
+android/*.idsig

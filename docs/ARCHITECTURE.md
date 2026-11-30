@@ -226,7 +226,7 @@ MIAUWFITS/
 | 4. Sugerencias | Clima (GPS + manual) y motor con reglas | Tests del motor en verde, sin repetir en 5 días |
 | 5. Usuarios | Tabla `users`, pantalla de ingreso, cerrar sesión en Ajustes; cuentas Martin y Gaby con armarios separados | Sin sesión no se ve ninguna pantalla; la sesión sobrevive al recargar |
 | 6. Semana | Plan semanal con pronóstico | 7 días sin prenda principal repetida |
-| 7. Publicación | Estadísticas, respaldo .zip, TWA en Play Store (prueba interna) | Martin la instala desde Play Store |
+| 7. Publicación | Estadísticas, respaldo .zip, cambiar contraseña, TWA en Play Store (prueba interna; pasos en `docs/PUBLICAR-ANDROID.md`) | Martin la instala desde Play Store |
 
 ## Decisiones tomadas
 

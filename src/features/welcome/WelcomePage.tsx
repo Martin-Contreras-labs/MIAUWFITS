@@ -70,7 +70,7 @@ export function WelcomePage() {
   };
 
   return (
-    <main className="welcome">
+    <main className="welcome view-enter">
       <img className="welcome__logo" src="/icons/logo.svg" alt="" width={140} height={140} />
       <h1 className="welcome__title">MIAUWFITS</h1>
       <p className="welcome__lead">Tu armario digital: guarda tu ropa, arma outfits y recibe ideas según el clima.</p>

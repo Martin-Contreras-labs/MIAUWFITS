@@ -1,0 +1,216 @@
+/*
+ * Animaciones de MIAUWFITS: botones que responden al toque, cambios de vista y hojas inferiores.
+ * Todo queda apagado si el teléfono tiene activado "Reducir movimiento".
+ * Siempre con fill-mode "backwards": al terminar, la animación deja de aplicarse. Con "both" el contenedor de la
+ * vista quedaba como contexto de apilamiento y la barra de pestañas tapaba las hojas inferiores.
+ */
+
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Solo opacidad: un transform en el contenedor movería los elementos fijos (botón +, barra de acciones). */
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pill {
+  from {
+    transform: scaleX(0.5);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes heart {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---- Botones y elementos tocables ---- */
+  .btn,
+  .icon-button,
+  .chip-toggle,
+  .fab,
+  .link-button,
+  .climate-option,
+  .weather-card,
+  .theme-option__preview,
+  .garment-card,
+  .outfit-card,
+  .piece-row,
+  .tray__item,
+  .tabbar__icon,
+  .tabbar__link,
+  .text-field input {
+    transition:
+      transform 0.16s var(--ease-out),
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  .btn:active:not(:disabled),
+  .icon-button:active,
+  .chip-toggle:active,
+  .fab:active,
+  .climate-option:active,
+  .weather-card:active,
+  .garment-card:active,
+  .outfit-card:active,
+  .piece-row:active,
+  .tray__item:active,
+  .tabbar__link:active .tabbar__icon {
+    transform: scale(0.96);
+  }
+
+  .link-button:active {
+    opacity: 0.6;
+  }
+
+  @media (hover: hover) {
+    .btn--primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-press);
+    }
+
+    .btn--secondary:hover:not(:disabled),
+    .chip-toggle:hover,
+    .climate-option:hover,
+    .weather-card:hover {
+      border-color: var(--color-primary);
+    }
+
+    .garment-card:hover,
+    .outfit-card:hover,
+    .piece-row:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-press);
+    }
+  }
+
+  .text-field input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+    outline: none;
+  }
+
+  /* Al elegir una opción, rebota un poco. */
+  .chip-toggle[aria-pressed='true'],
+  .climate-option[aria-pressed='true'],
+  .plan-day__actions .btn[aria-pressed='true'] {
+    animation: pop 0.28s var(--ease-out);
+  }
+
+  .outfit-card__fav svg,
+  .icon-button[aria-pressed='true'] svg {
+    animation: heart 0.35s var(--ease-spring);
+  }
+
+  .tabbar__link.active .tabbar__icon {
+    animation: pill 0.3s var(--ease-spring);
+  }
+
+  /* ---- Cambios de vista ---- */
+  .view-enter {
+    animation: view-in 0.26s ease-out backwards;
+  }
+
+  /* ---- Hojas inferiores ---- */
+  .sheet-backdrop {
+    animation: fade-in 0.2s ease backwards;
+  }
+
+  .sheet {
+    animation: sheet-up 0.34s var(--ease-out) backwards;
+  }
+
+  /* ---- Tarjetas que aparecen ---- */
+  .suggestion,
+  .plan-day,
+  .stat-tile,
+  .garment-card,
+  .outfit-card,
+  .empty-state,
+  .notice {
+    animation: rise 0.36s var(--ease-out) backwards;
+  }
+
+  /* Escalonado suave en listas */
+  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(2) {
+    animation-delay: 0.04s;
+  }
+  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(3) {
+    animation-delay: 0.08s;
+  }
+  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(4) {
+    animation-delay: 0.12s;
+  }
+  :is(.suggestion-carousel, .week-list, .stat-tiles, .garment-grid, .outfit-grid) > :nth-child(n + 5) {
+    animation-delay: 0.16s;
+  }
+
+  .collage__item img {
+    animation: fade-in 0.3s ease backwards;
+  }
+}

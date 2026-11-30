@@ -18,6 +18,9 @@
   --color-border-soft: #f3d3dd;
   --color-danger: #b0475f;
   --shadow-float: 0 4px 12px rgb(74 31 51 / 0.18);
+  --shadow-press: 0 4px 14px rgb(74 31 51 / 0.16);
+  /* Cuadro de fondo recoloreado con los tonos del tema (public/backgrounds) */
+  --bg-art: url('/backgrounds/fondo-rosa.webp');
 }
 
 [data-theme='gris'] {
@@ -37,6 +40,8 @@
   --color-border-soft: #333333;
   --color-danger: #cf6679;
   --shadow-float: 0 4px 12px rgb(0 0 0 / 0.5);
+  --shadow-press: 0 4px 14px rgb(0 0 0 / 0.45);
+  --bg-art: url('/backgrounds/fondo-gris.webp');
 }
 
 :root {

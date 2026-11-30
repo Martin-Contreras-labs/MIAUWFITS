@@ -45,7 +45,7 @@ export function LoginPage() {
   };
 
   return (
-    <main className="welcome login">
+    <main className="welcome login view-enter">
       <img className="welcome__logo login__logo" src="/icons/logo.svg" alt="" width={110} height={110} />
       <h1 className="welcome__title">MIAUWFITS</h1>
       <p className="welcome__lead">Ingresa para ver tu armario.</p>

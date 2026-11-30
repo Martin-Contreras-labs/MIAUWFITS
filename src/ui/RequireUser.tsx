@@ -6,6 +6,8 @@ import { hasSeenWelcome } from '../pwa/install';
 
 const UserContext = createContext<User | null>(null);
 
+const TAB_PATHS = new Set(['/', '/armario', '/outfits', '/semana', '/estadisticas']);
+
 /** Usuario que ingresó. Solo se usa dentro de las rutas protegidas. */
 export function useUser(): User {
   const user = useContext(UserContext);
@@ -25,9 +27,13 @@ export function RequireUser() {
     return <Navigate to="/ingresar" replace state={{ from }} />;
   }
 
+  // Pantallas con pestañas: las anima AppShell. Las demás (detalle, editor, Ajustes) entran animadas aquí.
+  const inTabs = TAB_PATHS.has(location.pathname);
   return (
     <UserContext.Provider value={user}>
-      <Outlet />
+      <div key={inTabs ? 'tabs' : location.pathname} className={inTabs ? 'view-root' : 'view-root view-enter'}>
+        <Outlet />
+      </div>
     </UserContext.Provider>
   );
 }

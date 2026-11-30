@@ -36,7 +36,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2,webp}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         // El recortador de fondo trae archivos grandes; se permiten hasta 6 MB en la caché offline.

@@ -2,25 +2,38 @@ import type { Garment } from '../models/garment';
 import { RAIN_THRESHOLD } from '../weather';
 import { daysBetween } from '../usage';
 import { colorHarmony } from './colorHarmony';
-import { missingPieces, poolsFor } from './filter';
+import { missingPieces, nearMatch, poolsFor } from './filter';
 import { passesRules } from './rules';
 import { pieceScore, scoreOutfit, type LastUsed } from './score';
+import { BORROW_PENALTY, listPenalty, repeatPenalty } from './variety';
 import type { HistoryEntry, Preferences, Suggestion, SuggestContext, SuggestResult } from './types';
 
-export const DEFAULT_NO_REPEAT_DAYS = 5;
+/** 0 = sin límite: el outfit puede volver cuando sea (igual se prefiere variar). */
+export const DEFAULT_NO_REPEAT_DAYS = 0;
+export const MIN_NO_REPEAT_DAYS = 2;
+export const MAX_NO_REPEAT_DAYS = 14;
+
+/** Deja el ajuste en 0 (sin límite) o entre 2 y 14 días. */
+export function normalizeNoRepeatDays(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(MAX_NO_REPEAT_DAYS, Math.max(MIN_NO_REPEAT_DAYS, Math.round(value)));
+}
+
 export const MAX_SUGGESTIONS = 5;
 /** Cuántas prendas por categoría entran a combinarse (las mejores). Evita millones de combinaciones. */
 const POOL_LIMIT = { top: 14, bottom: 12, onepiece: 8, outerwear: 6, shoes: 8, accessory: 6 } as const;
 
 export type SuggestOptions = {
   history?: HistoryEntry[];
-  /** 4 o 5 */
+  /** Días sin repetir la misma combinación; 0 = sin límite */
   noRepeatDays?: number;
   prefs?: Preferences;
   /** Claves descartadas en esta sesión */
   exclude?: ReadonlySet<string>;
   /** Prendas principales (superior o enterizo) que no deben usarse: el plan semanal no las repite. */
   avoidMainIds?: ReadonlySet<number>;
+  /** Suma prendas que casi calzan con el filtro, con menos puntaje, para no repetir siempre lo mismo. */
+  borrow?: 'none' | 'secondary' | 'all';
   limit?: number;
 };
 
@@ -70,11 +83,32 @@ export function suggestOutfits(garments: Garment[], ctx: SuggestContext, options
   const lastUsed = lastUsedMap(history, ctx.date);
 
   const pools = poolsFor(garments, ctx);
+  const borrow = options.borrow ?? 'none';
+  const near = borrow === 'none' ? null : poolsFor(garments, ctx, nearMatch);
+  const borrowed = new Set<number>();
+  if (near) {
+    for (const category of Object.keys(pools) as Array<keyof typeof pools>) {
+      if (borrow === 'secondary' && (category === 'top' || category === 'onepiece')) continue;
+      if (category === 'accessory') continue;
+      for (const g of near[category]) {
+        borrowed.add(g.id);
+        pools[category].push(g);
+      }
+    }
+  }
+  const penalties = new Map(
+    garments.map((g) => [g.id, repeatPenalty(g, ctx.date, history) + (borrowed.has(g.id) ? BORROW_PENALTY : 0)]),
+  );
+  const penaltyOf = (pieces: Garment[]) => pieces.reduce((acc, p) => acc + (penalties.get(p.id) ?? 0), 0);
   const missing = missingPieces(pools, needsCoat, rainy);
   if (missing) return { ok: false, reason: missing };
 
   const best = (list: Garment[], n: number) =>
-    [...list].sort((a, b) => pieceScore(b, ctx, lastUsed) - pieceScore(a, ctx, lastUsed) || a.id - b.id).slice(0, n);
+    list
+      .map((g) => ({ g, value: pieceScore(g, ctx, lastUsed) - penaltyOf([g]) }))
+      .sort((a, b) => b.value - a.value || a.g.id - b.g.id)
+      .slice(0, n)
+      .map((x) => x.g);
   const tops = best(pools.top, POOL_LIMIT.top);
   const bottoms = best(pools.bottom, POOL_LIMIT.bottom);
   const onepieces = best(pools.onepiece, POOL_LIMIT.onepiece);
@@ -107,7 +141,8 @@ export function suggestOutfits(garments: Garment[], ctx: SuggestContext, options
         if (!passesRules(pieces)) continue;
         const key = outfitKey(pieces);
         if (options.exclude?.has(key)) continue;
-        candidates.push({ key, garments: pieces, ...scoreOutfit(pieces, ctx, lastUsed, prefs) });
+        const { score, parts } = scoreOutfit(pieces, ctx, lastUsed, prefs);
+        candidates.push({ key, garments: pieces, score: score - penaltyOf(pieces), parts });
       }
     }
   }
@@ -115,13 +150,29 @@ export function suggestOutfits(garments: Garment[], ctx: SuggestContext, options
   candidates.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
   const chosen: Suggestion[] = [];
   const usedMain = new Set<number>();
-  for (const c of candidates) {
-    const main = mainPiece(c.garments).id;
-    if (usedMain.has(main) || options.avoidMainIds?.has(main)) continue;
-    usedMain.add(main);
-    chosen.push(withAccessories(c, accessories, ctx, lastUsed, prefs));
-    if (chosen.length >= limit) break;
+  const shown = new Map<number, number>();
+  while (chosen.length < limit) {
+    // Cada vuelta elige la mejor que quede, restando lo que ya aparece en las anteriores:
+    // así la lista no muestra cinco poleras con el mismo pantalón.
+    let pick: Suggestion | null = null;
+    let pickValue = -Infinity;
+    for (const c of candidates) {
+      if (c.score <= pickValue) break; // vienen ordenadas: las que siguen no pueden ganar
+      const main = mainPiece(c.garments).id;
+      if (usedMain.has(main) || options.avoidMainIds?.has(main)) continue;
+      const value = c.score - listPenalty(c.garments, shown);
+      if (value > pickValue) {
+        pick = c;
+        pickValue = value;
+      }
+    }
+    if (!pick) break;
+    usedMain.add(mainPiece(pick.garments).id);
+    const complete = withAccessories(pick, accessories, ctx, lastUsed, prefs, penaltyOf);
+    for (const g of complete.garments) shown.set(g.id, (shown.get(g.id) ?? 0) + 1);
+    chosen.push(complete);
   }
+  chosen.sort((a, b) => b.score - a.score);
 
   if (chosen.length === 0) {
     return {
@@ -142,6 +193,7 @@ function withAccessories(
   ctx: SuggestContext,
   lastUsed: LastUsed,
   prefs: Preferences,
+  penaltyOf: (pieces: Garment[]) => number,
 ): Suggestion {
   let pieces = s.garments;
   for (const acc of accessories) {
@@ -154,5 +206,6 @@ function withAccessories(
     pieces = next;
   }
   if (pieces === s.garments) return s;
-  return { key: s.key, garments: pieces, ...scoreOutfit(pieces, ctx, lastUsed, prefs) };
+  const { score, parts } = scoreOutfit(pieces, ctx, lastUsed, prefs);
+  return { key: s.key, garments: pieces, score: score - penaltyOf(pieces), parts };
 }

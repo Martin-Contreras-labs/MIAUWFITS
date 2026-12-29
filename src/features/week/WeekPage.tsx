@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { eligible } from '../../domain/engine/filter';
 import { planWeek, type PlanDayInput } from '../../domain/engine/planWeek';
 import type { Garment } from '../../domain/models/garment';
 import { CLIMATES, OCCASIONS, labelOf, type Climate, type Occasion } from '../../domain/models/tags';
@@ -258,6 +259,7 @@ function PlanDayCard({ day, title, garments, lookup, disabled, onToggleLock, onO
     .filter((g): g is Garment => Boolean(g));
   const items = useMemo(() => collageItems(pieces), [day.row?.garmentIds?.join('-'), garments.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const locked = day.row?.locked === 1;
+  const borrowed = pieces.filter((p) => p.category !== 'accessory' && !eligible(p, day.ctx));
   const f = day.forecast;
   const rainy = day.climateSource !== 'manual' && (f?.rainProb ?? 0) >= RAIN_THRESHOLD;
 
@@ -287,6 +289,11 @@ function PlanDayCard({ day, title, garments, lookup, disabled, onToggleLock, onO
           <CollageCanvas items={items} garments={lookup} className="collage--thumb" label={`Outfit de ${title}`} />
           <div className="plan-day__names">
             <p>{pieces.map((p) => p.name).join(' · ')}</p>
+            {borrowed.length > 0 && (
+              <p className="plan-day__note">
+                Para variar: {borrowed.map((p) => p.name).join(' y ')} no calza exacto con el clima o la ocasión.
+              </p>
+            )}
             {day.row?.repeatedMain && (
               <p className="plan-day__note">Repite la prenda principal de otro día: agrega más partes superiores para variar.</p>
             )}

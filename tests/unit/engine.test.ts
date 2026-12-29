@@ -3,7 +3,7 @@ import type { Garment } from '../../src/domain/models/garment';
 import { colorHarmony, isSaturatedColor } from '../../src/domain/engine/colorHarmony';
 import { formalityOk, patternOk, saturationOk, styleOk } from '../../src/domain/engine/rules';
 import { applyFeedback, preferenceKeys, rotationOf } from '../../src/domain/engine/score';
-import { isRecentRepeat, suggestOutfits } from '../../src/domain/engine/suggest';
+import { isRecentRepeat, normalizeNoRepeatDays, suggestOutfits } from '../../src/domain/engine/suggest';
 import type { HistoryEntry, SuggestContext } from '../../src/domain/engine/types';
 import { hexToRgb, rgbToHsl } from '../../src/domain/colors';
 import { addDays } from '../../src/domain/usage';
@@ -231,7 +231,7 @@ describe('motor de sugerencias', () => {
   });
 });
 
-describe('sin repetir en 5 días', () => {
+describe('límite de días elegido', () => {
   it('ventana de 5 días hacia atrás y hacia adelante', () => {
     const h: HistoryEntry[] = [{ date: '2026-11-26', garmentIds: [1, 2, 9] }];
     expect(isRecentRepeat([1, 2], '2026-11-30', h, 5)).toBe(true); // hace 4 días
@@ -246,7 +246,7 @@ describe('sin repetir en 5 días', () => {
     const worn: Array<{ date: string; base: string }> = [];
     for (let i = 0; i < 15; i++) {
       const date = addDays('2026-11-01', i);
-      const result = suggestOutfits(items, { ...ctx, date }, { history });
+      const result = suggestOutfits(items, { ...ctx, date }, { history, noRepeatDays: 5 });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       const pick = result.suggestions[0].garments;
@@ -269,10 +269,45 @@ describe('sin repetir en 5 días', () => {
   it('avisa cuando todas las combinaciones se usaron hace poco', () => {
     const items = [g({ category: 'top' }), g({ category: 'bottom' }), g({ category: 'shoes' })];
     const history = [{ date: '2026-11-28', garmentIds: items.map((x) => x.id) }];
-    const result = suggestOutfits(items, ctx, { history });
+    // Sin límite (por defecto) se puede repetir; con 5 días elegidos, no.
+    expect(suggestOutfits(items, ctx, { history }).ok).toBe(true);
+    const result = suggestOutfits(items, ctx, { history, noRepeatDays: 5 });
     expect(result).toEqual({
       ok: false,
       reason: 'Ya usaste todas tus combinaciones posibles en los últimos 5 días. Agrega prendas o cambia la ocasión.',
     });
+  });
+});
+
+describe('variedad', () => {
+  it('el ajuste queda en 0 o entre 2 y 14 días', () => {
+    expect([undefined, 'x', -3, 0, 1, 4, 99].map(normalizeNoRepeatDays)).toEqual([0, 0, 0, 0, 2, 4, 14]);
+  });
+
+  it('las sugerencias de una lista no usan todas el mismo pantalón', () => {
+    const result = suggestOutfits(closet(), ctx);
+    if (!result.ok) throw new Error(result.reason);
+    const bottoms = result.suggestions.map((s) => s.garments.find((p) => p.category === 'bottom')!.id);
+    expect(new Set(bottoms).size).toBeGreaterThan(1);
+  });
+
+  it('presta solo prendas que casi calzan: falla el clima o la ocasión, nunca ambas ni la temporada', () => {
+    const own = g({ category: 'shoes' });
+    const near = g({ category: 'shoes', occasions: ['work'] });
+    const bad = [
+      g({ category: 'shoes', occasions: ['work'], climates: ['hot'] }),
+      g({ category: 'shoes', occasions: ['formal'] }),
+      g({ category: 'shoes', occasions: ['work'], seasons: ['winter'] }),
+      g({ category: 'shoes', occasions: ['work'], archived: 1 }),
+    ];
+    const items = [g({ category: 'top' }), g({ category: 'bottom' }), own, near, ...bad];
+    const shoesOf = (history: HistoryEntry[]) => {
+      const result = suggestOutfits(items, ctx, { history, borrow: 'all' });
+      return result.ok ? result.suggestions[0].garments.find((p) => p.category === 'shoes')!.id : null;
+    };
+    expect(shoesOf([])).toBe(own.id); // primero lo que sí calza
+    expect(shoesOf([{ date: '2026-11-29', garmentIds: [own.id] }])).toBe(near.id); // ayer ya la usó
+    const onlyBad = suggestOutfits(items.filter((x) => x !== own && x !== near), ctx, { borrow: 'all' });
+    expect(onlyBad.ok).toBe(false);
   });
 });

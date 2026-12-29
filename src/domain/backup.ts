@@ -30,7 +30,7 @@ export type BackupManifest = {
   outfits: Unowned<Outfit>[];
   wearLog: Unowned<WearLog>[];
   weekPlans: Unowned<PlanDay>[];
-  settings: { noRepeatDays?: number; prefs?: Preferences };
+  settings: { repeatWindow?: number; prefs?: Preferences };
 };
 
 export class BackupError extends Error {}

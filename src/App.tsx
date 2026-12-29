@@ -14,6 +14,7 @@ import { WelcomePage } from './features/welcome/WelcomePage';
 import { LoginPage } from './features/login/LoginPage';
 import { AppShell } from './ui/AppShell';
 import { RequireUser } from './ui/RequireUser';
+import { UpdateBanner } from './ui/UpdateBanner';
 
 export function App() {
   return (
@@ -39,6 +40,7 @@ export function App() {
         <Route path="bienvenida" element={<WelcomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <UpdateBanner />
     </BrowserRouter>
   );
 }

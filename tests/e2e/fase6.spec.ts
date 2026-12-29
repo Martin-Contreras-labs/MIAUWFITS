@@ -63,8 +63,8 @@ test.describe('Fase 6: semana', () => {
     const mainToday = (await today.locator('.plan-day__names p').first().innerText()).split(' · ')[0];
     const mainTomorrow = (await tomorrow.locator('.plan-day__names p').first().innerText()).split(' · ')[0];
     expect(mainToday).not.toBe(mainTomorrow);
-    // Solo hay 2 combinaciones: el tercer día explica que ya se usaron en los últimos 5 días.
-    await expect(days.nth(2).getByRole('status')).toContainText('últimos 5 días');
+    // Sin límite de días, la semana se completa aunque haya que repetir.
+    await expect(days.nth(6).locator('.plan-day__names')).toContainText('Jeans · Zapatillas');
 
     await tomorrow.getByRole('button', { name: 'Fijar' }).click();
     await expect(tomorrow.getByRole('button', { name: 'Fijado' })).toHaveAttribute('aria-pressed', 'true');

@@ -101,4 +101,53 @@ describe('plan semanal', () => {
     expect(plan[1].garmentIds).toBeNull();
     expect(plan[1].reason).toMatch(/Te falta/);
   });
+
+  const longestRun = (ids: Array<number | undefined>) => {
+    let best = 0;
+    let run = 0;
+    ids.forEach((id, i) => {
+      run = i > 0 && id === ids[i - 1] ? run + 1 : 1;
+      best = Math.max(best, run);
+    });
+    return best;
+  };
+  const idsOf = (items: Garment[], plan: ReturnType<typeof planWeek>, category: Garment['category']) =>
+    plan.map((d) => items.find((x) => x.category === category && d.garmentIds!.includes(x.id))?.id);
+
+  it('no repite el mismo pantalón ni calzado dos días seguidos si hay otro', () => {
+    const items = closet(8);
+    const plan = planWeek(items, week());
+    expect(longestRun(idsOf(items, plan, 'bottom'))).toBe(1);
+    expect(new Set(idsOf(items, plan, 'bottom')).size).toBe(3);
+    expect(longestRun(idsOf(items, plan, 'shoes'))).toBeLessThanOrEqual(2);
+  });
+
+  it('templado + deporte con un solo calzado y pantalón: varía con prendas que casi calzan', () => {
+    const sport = { occasions: ['sport' as const], climates: ['mild' as const], formality: 1 };
+    const ownShoes = g({ category: 'shoes', ...sport });
+    const ownBottom = g({ category: 'bottom', ...sport });
+    const items = [
+      ...Array.from({ length: 7 }, () => g({ category: 'top', ...sport })),
+      ownBottom,
+      g({ category: 'bottom', climates: ['mild'] }),
+      g({ category: 'bottom', ...sport, climates: ['hot'] }),
+      ownShoes,
+      g({ category: 'shoes', climates: ['mild'] }),
+      g({ category: 'shoes', ...sport, climates: ['cold'] }),
+    ];
+    const plan = planWeek(items, week(() => ({ occasion: 'sport' })));
+    for (const [category, own] of [['bottom', ownBottom], ['shoes', ownShoes]] as const) {
+      const ids = idsOf(items, plan, category);
+      expect(ids[0]).toBe(own.id);
+      expect(longestRun(ids)).toBeLessThanOrEqual(2);
+      const count = ids.filter((id) => id === own.id).length;
+      expect(count).toBeGreaterThanOrEqual(2); // sigue mandando lo que sí calza
+      expect(count).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('si de verdad no hay más, repite en vez de dejar días vacíos', () => {
+    const items = [g({ category: 'top' }), g({ category: 'bottom' }), g({ category: 'shoes' })];
+    expect(planWeek(items, week()).every((d) => d.garmentIds !== null)).toBe(true);
+  });
 });

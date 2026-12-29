@@ -37,6 +37,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2,webp}'],
+        // Avisa cuando se instala una versión nueva (ver public/sw-updates.js).
+        importScripts: ['/sw-updates.js'],
+        globIgnores: ['sw-updates.js'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         // El recortador de fondo trae archivos grandes; se permiten hasta 6 MB en la caché offline.

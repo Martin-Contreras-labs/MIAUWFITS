@@ -69,8 +69,8 @@ test.describe('Fase 4: sugerencias', () => {
 
       await card.getByRole('button', { name: 'Lo usé hoy' }).click();
       await expect(page.getByText('✓ Registrado como usado hoy')).toBeVisible();
-      // La única combinación ya se usó: no se repite en 5 días.
-      await expect(page.getByText(/Ya usaste todas tus combinaciones posibles en los últimos 5 días/)).toBeVisible();
+      // Era la única combinación: no se ofrece de nuevo como otra idea.
+      await expect(page.getByText('No quedan más ideas para hoy con estas prendas.')).toBeVisible();
 
       await page.goto('/armario');
       await expect(page.locator('.garment-card', { hasText: 'Zapatillas' }).getByText('Usada hoy')).toBeVisible();
@@ -111,13 +111,16 @@ test.describe('Fase 4: sugerencias', () => {
     await expect(page.getByText(/Te falta/)).toBeVisible();
   });
 
-  test('Ajustes: días sin repetir 4 o 5', async ({ page }) => {
+  test('Ajustes: repetir es a elección, sin límite o de 2 a 14 días', async ({ page }) => {
     await page.goto('/ajustes');
-    const five = page.getByRole('radio', { name: '5 días' });
-    await expect(five).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('radio', { name: '4 días' }).click();
-    await expect(page.getByRole('radio', { name: '4 días' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: 'Sin límite' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: 'Elegir días' }).click();
+    await expect(page.getByText('No repetir hasta pasados 4 días')).toBeVisible();
+    await page.getByRole('button', { name: 'Más días' }).click();
+    await expect(page.getByText('No repetir hasta pasados 5 días')).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('radio', { name: '4 días' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('No repetir hasta pasados 5 días')).toBeVisible();
+    await page.getByRole('radio', { name: 'Sin límite' }).click();
+    await expect(page.getByText(/No repetir hasta/)).toHaveCount(0);
   });
 });

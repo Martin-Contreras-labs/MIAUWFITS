@@ -60,7 +60,8 @@ Funciones v1:
 - [ ] Armario con búsqueda, filtros combinables y lista virtualizada (cientos de prendas)
 - [ ] Editor de outfit tipo collage: arrastrar, escalar, rotar y ordenar capas
 - [ ] "Sugiéreme un outfit" según clima de hoy (GPS + Open-Meteo) y ocasión; sin internet, elegir Calor / Templado / Frío
-- [ ] No repetir un outfit hasta pasados 5 días (ajustable entre 4 y 5)
+- [x] Repetir outfits a elección: sin límite (por defecto) o de 2 a 14 días
+- [x] Aviso cuando la app se actualiza: notificación si está fuera de pantalla, mensaje si está abierta
 - [ ] Planificación semanal: un outfit por día con el pronóstico de 7 días, editable
 - [ ] Marcar "Lo usé hoy" y calendario de uso
 - [ ] Favoritos y estadísticas (más y menos usadas, colores del armario)
@@ -95,7 +96,7 @@ Una base IndexedDB (`miauwfits`) manejada con Dexie, con 8 tablas. Como las etiq
 | `weekPlans` | id, userId, date (único por usuario), garmentIds, occasion, climate (manual o null), locked, repeatedMain, reason | Un outfit por día y usuario. Reemplaza a `weekPlan` desde la versión 4 |
 | `wearLog` | id, date, outfitId?, garmentIds[], tempC?, climate, occasion | Base de la frecuencia de uso |
 | `weatherCache` | date, lat, lon (redondeados), tempMinC, tempMaxC, rainProb, code, fetchedAt | Pronóstico de 7 días |
-| `settings` | key, value | Tema, días sin repetir (4–5), última ubicación |
+| `settings` | key, value | Tema, límite de días sin repetir (0 = sin límite, 2–14), última ubicación |
 | `users` | id, name, nameKey (único, minúsculas), passwordHash, salt, iterations, createdAt | Desde la versión 2 de la base. Contraseña con PBKDF2-SHA256 (210.000 iteraciones), nunca en texto |
 
 ```ts
@@ -136,7 +137,7 @@ Reglas y puntajes, 100 % local y sin IA. Vive en `src/domain/engine/` como funci
    - Máximo dos colores saturados distintos que no sean neutros (tonos a ≤15° cuentan como uno).
    - Todas las piezas comparten al menos un estilo, o una es minimal o clásica (comodines).
 5. **Puntaje** con la fórmula de abajo; devuelve los 5 mejores sin repetir la prenda principal.
-6. **Sin repetir:** excluye outfits (y la misma combinación superior + inferior) usados o planificados en los últimos 5 días, ajustable a 4.
+6. **Sin repetir:** excluye outfits (y la misma combinación superior + inferior) usados o planificados dentro del límite elegido (2–14 días). Por defecto no hay límite.
 7. **Aprendizaje simple:** "Me gusta" y "Lo usé" suben el peso de esas combinaciones de color y estilo; "Descartar" lo baja.
 
 ```
@@ -145,7 +146,8 @@ S = 0.30·clima + 0.25·ocasión + 0.20·armonía de color + 0.15·rotación + 0
 
 - **Armonía de color** (en HSL): suma con neutros + un acento, tonos análogos (±30°), complementarios (180° ±20°) o tono sobre tono; resta con dos colores intensos que chocan.
 - **Rotación:** sube con los días sin usar, para que aparezcan prendas olvidadas.
-- **Plan semanal:** corre el motor para cada día con el pronóstico de 7 días, sin repetir prenda principal en la semana; se puede fijar un día y regenerar el resto.
+- **Variedad:** cada uso cercano de una prenda resta puntaje, también en pantalones y calzado. Si el filtro deja poca ropa, entran prendas que casi calzan (falla solo el clima o solo la ocasión, por un paso) y la tarjeta lo avisa.
+- **Plan semanal:** corre el motor para cada día con el pronóstico de 7 días, sin repetir prenda principal si alcanza; se puede fijar un día y regenerar el resto.
 
 ## Temas de interfaz y logo
 
@@ -223,9 +225,9 @@ MIAUWFITS/
 | 1. Base | Vite + React + TS, PWA instalable, temas, barra de pestañas, deploy en Cloudflare Pages | Se instala en iPhone y Android y abre sin internet |
 | 2. Armario | Agregar prenda, recorte automático con opción de recorte propio, color, etiquetas, filtros | 50 prendas cargadas y filtrables sin lentitud |
 | 3. Outfits | Editor de collage, favoritos, "Lo usé hoy" | Historial de uso visible por prenda |
-| 4. Sugerencias | Clima (GPS + manual) y motor con reglas | Tests del motor en verde, sin repetir en 5 días |
+| 4. Sugerencias | Clima (GPS + manual) y motor con reglas | Tests del motor en verde |
 | 5. Usuarios | Tabla `users`, pantalla de ingreso, cerrar sesión en Ajustes; cuentas Martin y Gaby con armarios separados | Sin sesión no se ve ninguna pantalla; la sesión sobrevive al recargar |
-| 6. Semana | Plan semanal con pronóstico | 7 días sin prenda principal repetida |
+| 6. Semana | Plan semanal con pronóstico | 7 días variados, sin repetir prenda principal si alcanza |
 | 7. Publicación | Estadísticas, respaldo .zip, cambiar contraseña, TWA en Play Store (prueba interna; pasos en `docs/PUBLICAR-ANDROID.md`) | Martin la instala desde Play Store |
 
 ## Decisiones tomadas
@@ -244,7 +246,7 @@ MIAUWFITS/
 | 10 | Etiquetas | Listas fijas; solo Martin agrega valores en el código |
 | 11 | Datos extra | Talla y marca (opcionales). El precio se quitó: no aportaba como filtro |
 | 12 | Outfit | Collage libre |
-| 13 | Repetición | No repetir en 4–5 días (5 por defecto) |
+| 13 | Repetición | A elección: sin límite por defecto, o de 2 a 14 días |
 | 14 | Planificación | Plan semanal incluido |
 | 15 | IA | No por ahora; reglas de combinación con sentido |
 | 16 | Tema | Rosado por defecto; gris para uso de Martin |

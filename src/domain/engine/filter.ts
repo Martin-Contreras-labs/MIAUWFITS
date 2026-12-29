@@ -1,5 +1,5 @@
 import type { Garment } from '../models/garment';
-import type { Category } from '../models/tags';
+import type { Category, Climate, Occasion } from '../models/tags';
 import type { SuggestContext } from './types';
 
 /** Filtro duro: quita archivadas y lo que no sirve para la ocasión, el clima o la temporada. */
@@ -12,11 +12,36 @@ export function eligible(garment: Garment, ctx: SuggestContext): boolean {
   );
 }
 
+/** Climas y ocasiones vecinas: de ahí se pide prestado cuando el filtro deja muy poca ropa. */
+const NEAR_CLIMATES: Record<Climate, Climate[]> = { hot: ['mild'], mild: ['hot', 'cold'], cold: ['mild'] };
+const NEAR_OCCASIONS: Record<Occasion, Occasion[]> = {
+  casual: ['work', 'sport', 'night', 'home'],
+  work: ['casual', 'formal'],
+  formal: ['work', 'night'],
+  sport: ['casual', 'home'],
+  night: ['formal', 'casual'],
+  home: ['casual', 'sport'],
+};
+
+/**
+ * No calza exacto con el filtro, pero casi: falla solo el clima o solo la ocasión, y por un paso.
+ * La temporada y el archivado nunca se relajan.
+ */
+export function nearMatch(garment: Garment, ctx: SuggestContext): boolean {
+  if (garment.archived !== 0 || !garment.seasons.includes(ctx.season)) return false;
+  const climateOk = garment.climates.includes(ctx.climate);
+  const occasionOk = garment.occasions.includes(ctx.occasion);
+  if (climateOk === occasionOk) return false; // calza del todo, o falla en ambas
+  return climateOk
+    ? garment.occasions.some((o) => NEAR_OCCASIONS[ctx.occasion].includes(o))
+    : garment.climates.some((c) => NEAR_CLIMATES[ctx.climate].includes(c));
+}
+
 export type Pools = Record<Category, Garment[]>;
 
-export function poolsFor(garments: Garment[], ctx: SuggestContext): Pools {
+export function poolsFor(garments: Garment[], ctx: SuggestContext, matches = eligible): Pools {
   const pools: Pools = { top: [], bottom: [], onepiece: [], outerwear: [], shoes: [], accessory: [] };
-  for (const g of garments) if (eligible(g, ctx)) pools[g.category].push(g);
+  for (const g of garments) if (matches(g, ctx)) pools[g.category].push(g);
   return pools;
 }
 

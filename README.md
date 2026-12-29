@@ -47,7 +47,7 @@ Para probar en tu teléfono durante el desarrollo, abre la URL de red que muestr
 - [x] Fase 1: base PWA instalable, temas Rosado / Gris, 5 pestañas, bienvenida con instrucciones de instalación
 - [x] Fase 2: armario (fotos, recorte automático, recorte propio, colores, etiquetas, búsqueda y filtros)
 - [x] Fase 3: outfits (collage, favoritos, "Lo usé hoy")
-- [x] Fase 4: clima (GPS + Open-Meteo o elección manual) y sugerencias sin repetir en 4–5 días
+- [x] Fase 4: clima (GPS + Open-Meteo o elección manual) y sugerencias variadas, con límite de repetición a elección
 - [x] Fase 5: usuarios (Martin y Gaby) con armarios separados y cambio de contraseña
 - [x] Fase 6: plan semanal con pronóstico
 - [x] Fase 7: estadísticas, respaldo .zip, fondo y animaciones; publicada en Cloudflare Pages

@@ -11,10 +11,12 @@ import './ui/components.css';
 import './ui/motion.css';
 import { App } from './App';
 import { initInstallCapture, isStandalone, requestPersistentStorage } from './pwa/install';
+import { initUpdateChecks } from './pwa/updates';
 import { applyTheme, getTheme } from './ui/theme/theme';
 
 applyTheme(getTheme());
 initInstallCapture();
+initUpdateChecks();
 if (isStandalone()) {
   void requestPersistentStorage();
 }

@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
 import { AccountSection } from './AccountSection';
 import { BackupSection } from './BackupSection';
-import { getNoRepeatDays, setNoRepeatDays } from '../../data/repositories/settings';
-import { useLiveQuery } from '../../data/useLiveQuery';
+import { RepeatSection } from './RepeatSection';
+import { UpdatesSection } from './UpdatesSection';
 import { isStandalone, promptInstall, useCanPromptInstall } from '../../pwa/install';
 import { BackIcon } from '../../ui/icons';
 import { THEME_OPTIONS, useTheme, type ThemeName } from '../../ui/theme/theme';
@@ -16,7 +16,6 @@ export function SettingsPage() {
   const [theme, setTheme] = useTheme();
   const canInstall = useCanPromptInstall();
   const installed = isStandalone();
-  const noRepeatDays = useLiveQuery(getNoRepeatDays, []);
 
   return (
     <div className="app-shell" style={{ paddingBottom: 'calc(24px + var(--safe-bottom))' }}>
@@ -65,32 +64,9 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="section">
-          <h2 className="section__title" id="repetir-titulo">
-            Sugerencias
-          </h2>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <span>No repetir un outfit hasta pasados</span>
-            <div className="repeat-options" role="radiogroup" aria-labelledby="repetir-titulo">
-              {([4, 5] as const).map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  role="radio"
-                  className="chip-toggle"
-                  aria-checked={noRepeatDays === days}
-                  aria-pressed={noRepeatDays === days}
-                  onClick={() => setNoRepeatDays(days)}
-                >
-                  {days} días
-                </button>
-              ))}
-            </div>
-            <span style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>
-              El clima usa la ubicación del teléfono. Sin internet, en Hoy puedes elegir Calor, Templado o Frío.
-            </span>
-          </div>
-        </section>
+        <RepeatSection />
+
+        <UpdatesSection />
 
         <BackupSection />
 

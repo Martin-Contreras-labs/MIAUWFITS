@@ -61,7 +61,7 @@ export async function exportBackup(): Promise<File> {
     outfits: outfits.map(strip),
     wearLog: wearLog.map(strip),
     weekPlans: weekPlans.map(strip),
-    settings: { noRepeatDays: await getNoRepeatDays(), prefs: await getPreferences() },
+    settings: { repeatWindow: await getNoRepeatDays(), prefs: await getPreferences() },
   };
   files[MANIFEST_FILE] = strToU8(JSON.stringify(manifest));
 
@@ -149,7 +149,8 @@ export async function importBackup({ manifest, entries }: BackupPreview): Promis
     }
 
     const s = manifest.settings;
-    if (s.noRepeatDays === 4 || s.noRepeatDays === 5) await setNoRepeatDays(s.noRepeatDays);
+    // Los respaldos antiguos traen `noRepeatDays` (4 o 5 obligatorio): se ignora.
+    if (typeof s.repeatWindow === 'number') await setNoRepeatDays(s.repeatWindow);
     if (s.prefs && typeof s.prefs === 'object') await setPreferences(s.prefs);
   });
 

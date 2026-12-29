@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { suggestOutfits } from '../../domain/engine/suggest';
+import { eligible } from '../../domain/engine/filter';
+import { outfitKey, suggestOutfits } from '../../domain/engine/suggest';
 import type { Suggestion, SuggestContext } from '../../domain/engine/types';
 import { OCCASIONS, type Climate } from '../../domain/models/tags';
 import { localISODate } from '../../domain/usage';
@@ -85,15 +86,24 @@ export function TodayPage() {
   }, [garments, todayRow]);
   const plannedKey = planned?.key ?? null;
 
+  const ctx = useMemo<SuggestContext | null>(
+    () =>
+      climate && {
+        date: today,
+        climate,
+        rainProb: manual ? 0 : (day?.rainProb ?? 0),
+        occasion,
+        season: seasonOf(today),
+      },
+    [today, climate, manual, day, occasion],
+  );
+
   const result = useMemo(() => {
-    if (!garments || !logs || !settings || !climate) return null;
-    const ctx: SuggestContext = {
-      date: today,
-      climate,
-      rainProb: manual ? 0 : (day?.rainProb ?? 0),
-      occasion,
-      season: seasonOf(today),
-    };
+    if (!garments || !logs || !settings || !ctx) return null;
+    // Lo que ya se puso hoy no vuelve a salir como otra idea.
+    const wornKeys = logs
+      .filter((l) => l.date === today)
+      .map((l) => outfitKey(garments.filter((g) => g.category !== 'accessory' && l.garmentIds.includes(g.id))));
     // Lo usado y lo planificado para los próximos días cuenta para no repetir (el plan de hoy no).
     const history = [
       ...logs.map((l) => ({ date: l.date, garmentIds: l.garmentIds })),
@@ -105,9 +115,10 @@ export function TodayPage() {
       history,
       noRepeatDays: settings.noRepeatDays,
       prefs: settings.prefs,
-      exclude: plannedKey ? new Set([...dismissed, plannedKey]) : dismissed,
+      borrow: 'all',
+      exclude: new Set([...dismissed, ...wornKeys, ...(plannedKey ? [plannedKey] : [])]),
     });
-  }, [garments, logs, settings, climate, manual, day, occasion, today, dismissed, plan, plannedKey]);
+  }, [garments, logs, settings, ctx, today, dismissed, plan, plannedKey]);
 
   const todayLogs = (logs ?? []).filter((l) => l.date === today);
   const plannedWorn = planned !== null && todayLogs.some((l) => planned.garments.every((g) => l.garmentIds.includes(g.id)));
@@ -221,7 +232,7 @@ export function TodayPage() {
 
             {cards.length === 0 && result && !result.ok && (
               <div className="notice" role="status">
-                {result.reason}
+                {wornOutfit && dismissed.size === 0 ? 'No quedan más ideas para hoy con estas prendas.' : result.reason}
                 {dismissed.size > 0 && (
                   <button type="button" className="link-button" onClick={() => setDismissed(new Set())}>
                     Ver de nuevo las descartadas
@@ -239,6 +250,7 @@ export function TodayPage() {
                     index={i}
                     total={cards.length}
                     badge={s === planned ? 'De tu plan' : undefined}
+                    borrowed={ctx ? s.garments.filter((g) => g.category !== 'accessory' && !eligible(g, ctx)) : []}
                     lookup={lookup}
                     onDismiss={() => dismiss(s)}
                     onSave={async () => {

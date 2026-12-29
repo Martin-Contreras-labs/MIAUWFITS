@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Suggestion } from '../../domain/engine/types';
+import type { Garment } from '../../domain/models/garment';
 import { CollageCanvas, type GarmentLookup } from '../collage/CollageCanvas';
 import { collageItems } from './suggestionActions';
 
@@ -9,13 +10,15 @@ type Props = {
   total: number;
   /** Etiqueta extra, p. ej. "De tu plan" */
   badge?: string;
+  /** Prendas que no calzan exacto con el clima o la ocasión, sumadas para variar */
+  borrowed: Garment[];
   lookup: GarmentLookup;
   onWear: () => Promise<void>;
   onSave: () => Promise<void>;
   onDismiss: () => Promise<void>;
 };
 
-export function SuggestionCard({ suggestion, index, total, badge, lookup, onWear, onSave, onDismiss }: Props) {
+export function SuggestionCard({ suggestion, index, total, badge, borrowed, lookup, onWear, onSave, onDismiss }: Props) {
   const items = useMemo(() => collageItems(suggestion.garments), [suggestion.garments]);
   const [busy, setBusy] = useState(false);
   const names = suggestion.garments.map((g) => g.name).join(' · ');
@@ -42,6 +45,11 @@ export function SuggestionCard({ suggestion, index, total, badge, lookup, onWear
       </div>
       <CollageCanvas items={items} garments={lookup} className="collage--thumb" label={`Outfit sugerido: ${names}`} />
       <p className="suggestion__names">{names}</p>
+      {borrowed.length > 0 && (
+        <p className="suggestion__note">
+          Para variar: {borrowed.map((g) => g.name).join(' y ')} no calza exacto con el clima o la ocasión.
+        </p>
+      )}
       <div className="suggestion__actions">
         <button type="button" className="btn btn--secondary" onClick={run(onSave)} disabled={busy}>
           Guardar

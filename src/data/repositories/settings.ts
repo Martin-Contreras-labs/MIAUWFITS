@@ -1,4 +1,4 @@
-import { DEFAULT_NO_REPEAT_DAYS } from '../../domain/engine/suggest';
+import { DEFAULT_NO_REPEAT_DAYS, normalizeNoRepeatDays } from '../../domain/engine/suggest';
 import type { Preferences } from '../../domain/engine/types';
 import type { Climate, Occasion } from '../../domain/models/tags';
 import { db } from '../db';
@@ -17,20 +17,20 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
 export const mine = (key: string) => `u${requireUserId()}:${key}`;
 
 export const KEYS = {
-  noRepeatDays: 'suggest.noRepeatDays',
+  // Clave nueva: la anterior ('suggest.noRepeatDays') obligaba a 4 o 5 días y ya no se lee.
+  noRepeatDays: 'suggest.repeatWindow',
   prefs: 'suggest.prefs',
   manualClimate: 'weather.manual',
   lastLocation: 'weather.lastLocation',
   occasion: 'today.occasion',
 } as const;
 
-/** 4 o 5 días sin repetir (5 por defecto). */
-export async function getNoRepeatDays(): Promise<4 | 5> {
-  const value = await getSetting<number>(mine(KEYS.noRepeatDays), DEFAULT_NO_REPEAT_DAYS);
-  return value === 4 ? 4 : 5;
+/** Días sin repetir la misma combinación: 0 = sin límite (por defecto), o de 2 a 14. */
+export async function getNoRepeatDays(): Promise<number> {
+  return normalizeNoRepeatDays(await getSetting<number>(mine(KEYS.noRepeatDays), DEFAULT_NO_REPEAT_DAYS));
 }
 
-export const setNoRepeatDays = (days: 4 | 5) => setSetting(mine(KEYS.noRepeatDays), days);
+export const setNoRepeatDays = (days: number) => setSetting(mine(KEYS.noRepeatDays), normalizeNoRepeatDays(days));
 
 export const getPreferences = () => getSetting<Preferences>(mine(KEYS.prefs), {});
 export const setPreferences = (prefs: Preferences) => setSetting(mine(KEYS.prefs), prefs);

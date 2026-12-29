@@ -30,8 +30,9 @@ export type PlanOptions = {
 
 /**
  * Plan semanal: corre el motor día por día con el clima de cada día.
- * Los días fijados entran primero; los demás no repiten prenda principal en la semana
- * ni combinaciones dentro de la ventana de días sin repetir.
+ * Los días fijados entran primero. Los demás varían todas las piezas: no repiten prenda principal
+ * si alcanza, y si el filtro deja poca ropa toman prestadas prendas que casi calzan.
+ * La ventana de días sin repetir solo aplica si la usuaria la eligió.
  */
 export function planWeek(garments: Garment[], days: PlanDayInput[], options: PlanOptions = {}): PlanDayResult[] {
   const byId = new Map(garments.map((g) => [g.id, g]));
@@ -70,13 +71,11 @@ export function planWeek(garments: Garment[], days: PlanDayInput[], options: Pla
       limit: 1,
     };
     let repeatedMain = false;
-    let result = suggestOutfits(garments, day.ctx, { ...common, avoidMainIds: usedMains });
-    if (!result.ok && usedMains.size > 0) {
-      const relaxed = suggestOutfits(garments, day.ctx, common);
-      if (relaxed.ok) {
-        result = relaxed;
-        repeatedMain = true;
-      }
+    let result = suggestOutfits(garments, day.ctx, { ...common, avoidMainIds: usedMains, borrow: 'secondary' });
+    if (!result.ok) {
+      const relaxed = suggestOutfits(garments, day.ctx, { ...common, borrow: 'all' });
+      result = relaxed;
+      if (relaxed.ok) repeatedMain = usedMains.has(mainPiece(relaxed.suggestions[0].garments).id);
     }
     if (!result.ok) {
       results.set(day.ctx.date, {

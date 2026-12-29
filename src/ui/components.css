@@ -1257,3 +1257,54 @@
   color: var(--color-on-primary-soft);
   text-decoration: underline;
 }
+
+/* ---------- Repetir outfits y aviso de actualización ---------- */
+
+.repeat-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: center;
+}
+
+.repeat-stepper .btn {
+  width: 48px;
+  min-height: 44px;
+  padding: 0;
+  flex: none;
+  font-size: 20px;
+}
+
+.update-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 15;
+  max-width: 456px;
+  margin: 0 auto;
+  padding: 10px 12px 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.update-banner span {
+  flex: 1;
+}
+
+.update-banner .btn {
+  width: auto;
+  min-height: 44px;
+}
+
+.suggestion__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}

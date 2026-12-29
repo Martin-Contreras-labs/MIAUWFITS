@@ -24,7 +24,7 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
 - Fuentes (Quicksand, Inter) empaquetadas localmente para funcionar offline.
 - Imágenes: WebP 1024 px + miniatura 256 px. Lista del armario virtualizada.
 - Sin internet: clima manual Calor (>24 °C) / Templado (15–24 °C) / Frío (<15 °C).
-- No repetir outfits en 5 días (configurable 4–5).
+- Repetir outfits es a elección: sin límite por defecto, o de 2 a 14 días en Ajustes. Siempre se intenta variar.
 - Pedir `navigator.storage.persist()` al iniciar.
 
 ## Estado y notas de implementación
@@ -39,7 +39,7 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - Clima del día = 0,35·mín + 0,65·máx, con los umbrales Calor/Templado/Frío.
   - Abrigo obligatorio solo con frío; con lluvia ≥ 50 % basta calzado o abrigo apto para lluvia.
   - "Máximo dos colores intensos" cuenta colores distintos (tonos a ≤15° son el mismo): un look rojo entero pasa.
-  - Sin repetir: la base (superior + inferior, o enterizo) no vuelve antes de N días (4–5, en Ajustes). Para no explotar combinaciones, entran las mejores 14 superiores, 12 inferiores, 8 calzados y 6 abrigos.
+  - Sin repetir: la base (superior + inferior, o enterizo) no vuelve antes de N días si se eligió un límite en Ajustes (`suggest.repeatWindow`; 0 = sin límite). Para no explotar combinaciones, entran las mejores 14 superiores, 12 inferiores, 8 calzados y 6 abrigos.
   - Aprendizaje: "Guardar" (+1), "Lo usé hoy" (+0,5) y "Descartar" (−1) sobre claves `color:<familias>` y `style:<estilo>`, en `settings`.
   - En el Playwright de este sandbox, WebKit de Linux falla al guardar Blobs en IndexedDB (también en la Fase 2 sin cambios); el perfil Android pasa completo. Verificar iPhone en un Mac o en el teléfono.
 - Fase 5 lista (agregada después del plan original; Semana pasa a ser la 6 y Publicación la 7): usuarios locales.
@@ -50,7 +50,8 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - `crypto.subtle` no existe en http no seguro (p. ej. `http://192.168.x.x:1573` desde el celular): `hashPassword` usa `@noble/hashes` (mismo PBKDF2) como respaldo. El ingreso muestra un aviso si algo falla.
   - En los tests e2e la sesión se fija con `localStorage.setItem('miauwfits.session', '2')`.
 - Fase 6 lista: plan semanal.
-  - Motor en `src/domain/engine/planWeek.ts`: días fijados primero; el resto no repite prenda principal en la semana (si no alcanza, la repite y marca `repeatedMain`) y respeta la ventana de días sin repetir.
+  - Motor en `src/domain/engine/planWeek.ts`: días fijados primero; el resto no repite prenda principal en la semana (si no alcanza, la repite y marca `repeatedMain`) y respeta el límite de días si se eligió uno.
+  - Variedad en `src/domain/engine/variety.ts`: toda prenda usada en días cercanos resta puntaje. Con `borrow`, entran prendas que casi calzan (`nearMatch`: falla solo el clima o solo la ocasión, y por un paso) con un costo menor que repetir la de ayer. Nunca relaja temporada ni las reglas de sentido. La tarjeta avisa "Para variar: …".
   - Tabla `weekPlans` (Dexie v4) por usuario. La semana son los próximos 7 días (hoy + 6), no lunes a domingo, porque es lo que cubre el pronóstico.
   - La pantalla completa sola los días vacíos o con prendas archivadas. "Regenerar semana" no toca los fijados; "Cambiar" ajusta ocasión y clima de un día.
   - En Hoy, el outfit planificado para hoy aparece primero ("De tu plan") y lo planificado para los próximos días cuenta para no repetir.
@@ -62,6 +63,7 @@ Lee `docs/ARCHITECTURE.md` antes de cualquier cambio: es la fuente de verdad.
   - Ajustes › Cuenta: cambiar contraseña (mín. 4 caracteres) y cerrar sesión.
   - Play Store: `android/twa-manifest.json` (paquete `cl.miauwfits.app`), `android/assetlinks.template.json`, guía paso a paso en `docs/PUBLICAR-ANDROID.md`, política en `public/privacidad.html`. Falta lo que requiere a Martin: cuenta de Play (USD 25), keystore, subir el .aab y la huella en `public/.well-known/assetlinks.json`.
 - Fondo: cuadro abstracto aportado por Gaby, recoloreado a los tonos de cada tema (`public/backgrounds/fondo-rosa.webp` y `fondo-gris.webp`, ~10 KB c/u), en `body::before` fijo vía `--bg-art` de `tokens.css`. Si se cambia la paleta, regenerar las imágenes con el mismo método (k-means de manchas + tonos del tema).
+- Avisos de actualización: `public/sw-updates.js` (importado por el service worker) muestra la notificación si la app no está en pantalla; si está abierta aparece `UpdateBanner`. `src/pwa/updates.ts` busca versiones al salir, al volver y cada hora, y en Android instalado con periodic sync. Sin servidor no hay push: con la app cerrada en iPhone no se detecta hasta abrirla. Lo que corre en `activate` lleva tope de 2 s, porque si se cuelga la app no abre.
 - Animaciones en `src/ui/motion.css` (botones, hojas, tarjetas, cambio de vista). Siempre `animation-fill-mode: backwards` y la vista entra solo con opacidad: un transform o una animación que queda aplicada vuelve al contenedor bloque contenedor/contexto de apilamiento y la barra de pestañas tapa las hojas. Respeta "Reducir movimiento".
 - Distribución actual: PWA en iPhone y en Android. La TWA para Play Store queda para después.
 - Soporte mínimo: iOS 16.4+ (Safari) y Chrome actualizado en Android.
